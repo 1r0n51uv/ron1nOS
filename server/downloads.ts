@@ -84,6 +84,7 @@ export type TorrentFile = {
   size: number
   progress: number // 0..1
   selected: boolean // false se escluso dal download
+  path: string | null // percorso nel file manager (DL-012); null se fuori dalla radice
 }
 
 export type TorrentDetail = Torrent & {
@@ -95,7 +96,11 @@ export type TorrentDetail = Torrent & {
   files: TorrentFile[]
 }
 
-export function toDetail(t: QbtTorrent, files: QbtFile[]): TorrentDetail {
+export function toDetail(
+  t: QbtTorrent,
+  files: QbtFile[],
+  toPath: (absolute: string) => string | null = () => null,
+): TorrentDetail {
   const [base] = toDownloads({ dl_info_speed: 0 }, [t]).torrents
   return {
     ...base,
@@ -110,6 +115,7 @@ export function toDetail(t: QbtTorrent, files: QbtFile[]): TorrentDetail {
       size: f.size,
       progress: f.progress ?? 0,
       selected: (f.priority ?? 1) > 0,
+      path: toPath(`${(t.save_path ?? '').replace(/\/+$/, '')}/${f.name}`),
     })),
   }
 }

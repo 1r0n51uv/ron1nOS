@@ -500,6 +500,228 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /downloads/files:
+    get:
+      summary: Elenco di una cartella (DL-012)
+      description: >
+        File manager sulla cartella dei download. I percorsi partono da `/`,
+        la radice, e non ne escono. Senza `FILES_DIR` risponde 503
+        `files_disabled`. Prima le cartelle, poi i file, per nome.
+      operationId: listFiles
+      parameters:
+        - { name: path, in: query, schema: { type: string, default: / } }
+      responses:
+        "200":
+          description: Il contenuto della cartella.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileListing" }
+        "404":
+          {
+            description: Cartella non trovata.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "503":
+          {
+            description: "`files_disabled`.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+    delete:
+      summary: Elimina un file o una cartella con il suo contenuto (DL-012)
+      operationId: deleteFile
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Eliminato. }
+        "400":
+          {
+            description: Percorso non valido o la radice.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "404":
+          {
+            description: Non trovato.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /downloads/files/content:
+    get:
+      summary: Legge un file di testo (DL-012)
+      operationId: getFileContent
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Il testo (UTF-8).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileContent" }
+        "404":
+          {
+            description: Non trovato.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "415":
+          {
+            description: "`not_text`: binario o oltre 1 MB.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+    put:
+      summary: Sostituisce il testo di un file (DL-012)
+      operationId: putFileContent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path, content]
+              properties:
+                path: { type: string }
+                content: { type: string, description: Al massimo 1 MB. }
+      responses:
+        "204": { description: Salvato. }
+        "400":
+          {
+            description: Richiesta non valida.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "404":
+          {
+            description: Non trovato.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /downloads/files/folders:
+    post:
+      summary: Crea una cartella (DL-012)
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path, name]
+              properties:
+                path: { type: string, description: Cartella che la contiene. }
+                name: { type: string }
+      responses:
+        "201":
+          description: La cartella creata.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileEntry" }
+        "409":
+          {
+            description: "`already_exists`.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /downloads/files/move:
+    post:
+      summary: Rinomina o sposta (DL-012)
+      description: >
+        `name` rinomina, `to` (cartella di destinazione) sposta; si possono
+        dare insieme. Almeno uno dei due.
+      operationId: moveFile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+                name: { type: string }
+                to: { type: string }
+      responses:
+        "200":
+          description: L'elemento al nuovo percorso.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileEntry" }
+        "400":
+          {
+            description: Richiesta non valida.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "409":
+          {
+            description: "`already_exists`.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /downloads/files/download:
+    get:
+      summary: Scarica un file (DL-012)
+      description: Con login. Accetta `Range` a un intervallo.
+      operationId: downloadFile
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Il file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "206": { description: Un intervallo del file. }
+        "404":
+          {
+            description: Non trovato.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /downloads/files/link:
+    post:
+      summary: Link di download diretto (DL-013)
+      description: >
+        Link firmato che si apre senza login fino alla scadenza. Non si
+        revoca; per annullarli tutti si cambia `FILES_LINK_SECRET`. Solo
+        file, non cartelle.
+      operationId: createFileLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+                ttlSeconds: { type: integer, minimum: 60, maximum: 2592000, default: 86400 }
+      responses:
+        "200":
+          description: Il link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expiresAt]
+                properties:
+                  url: { type: string, format: uri }
+                  expiresAt: { type: string, format: date-time }
+        "400":
+          {
+            description: Cartella o durata non valida.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /downloads/files/shared/{token}:
+    get:
+      summary: Apre un link di download diretto (DL-013)
+      description: Senza login, vale la firma. Un link sbagliato o scaduto è 404.
+      operationId: getSharedFile
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Il file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "206": { description: Un intervallo del file. }
+        "404":
+          {
+            description: Link non valido o scaduto.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
   /downloads/{hash}:
     get:
       summary: Dettaglio di un torrent con i suoi file (DL-011)
@@ -3927,6 +4149,31 @@ components:
           description: Secondi alla fine; null se non stimabile.
         downloadSpeed: { type: number, description: byte/s }
         size: { type: number, description: Byte selezionati per il download. }
+    FileEntry:
+      type: object
+      required: [name, path, kind, size, modifiedAt]
+      properties:
+        name: { type: string }
+        path: { type: string, description: Dalla radice, es. /Film/a.mkv. }
+        kind: { type: string, enum: [file, folder] }
+        size: { type: number, description: "Byte; 0 per le cartelle." }
+        modifiedAt: { type: string, format: date-time }
+    FileListing:
+      type: object
+      required: [path, entries]
+      properties:
+        path: { type: string }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/FileEntry" }
+    FileContent:
+      type: object
+      required: [path, content, size, modifiedAt]
+      properties:
+        path: { type: string }
+        content: { type: string }
+        size: { type: number }
+        modifiedAt: { type: string, format: date-time }
     TorrentDetail:
       description: Un torrent con i dati in più e i suoi file.
       allOf:
@@ -3943,8 +4190,13 @@ components:
               type: array
               items:
                 type: object
-                required: [index, name, size, progress, selected]
+                required: [index, name, size, progress, selected, path]
                 properties:
+                  path:
+                    {
+                      type: [string, "null"],
+                      description: "Percorso nel file manager (DL-012); null se fuori dalla radice.",
+                    }
                   index: { type: integer }
                   name: { type: string }
                   size: { type: number, description: byte }

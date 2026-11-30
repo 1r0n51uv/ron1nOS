@@ -22,6 +22,10 @@ export type Config = {
   photos?: { url: string; key: string; dir: string }
   // Login della dashboard (AUTH-002): hash scrypt della password.
   auth: { passwordHash?: string; cookieSecure: boolean }
+  // File manager (DL-012): la cartella dei download di qBittorrent montata qui
+  // (`FILES_DIR`) e il segreto dei link firmati (DL-013); senza segreto i link
+  // valgono fino al riavvio. `FILES_PUBLIC_URL` è l'indirizzo pubblico dei link.
+  files: { dir?: string; linkSecret?: string; publicUrl?: string }
   // Modulo Documenti (DOC-015): chiave AES-256 in base64.
   documentsKey?: string
   // Modulo Allenamento (GYM-014): copia del catalogo delle immagini.
@@ -64,6 +68,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       passwordHash: env.AUTH_PASSWORD_HASH || undefined,
       // Il cookie viaggia solo su HTTPS (Caddy); false solo negli e2e su localhost.
       cookieSecure: env.AUTH_COOKIE_SECURE !== 'false',
+    },
+    files: {
+      dir: env.FILES_DIR || undefined,
+      linkSecret: env.FILES_LINK_SECRET || undefined,
+      publicUrl: env.FILES_PUBLIC_URL?.replace(/\/+$/, '') || undefined,
     },
     documentsKey: env.DOCUMENTS_KEY || undefined,
     workoutCatalog: {

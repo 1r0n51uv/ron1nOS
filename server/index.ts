@@ -5,6 +5,8 @@ import { serve } from '@hono/node-server'
 import { createApp } from './app.ts'
 import { isPasswordHash } from './auth/password.ts'
 import { loadConfig } from './config.ts'
+import { createLinks } from './files/links.ts'
+import { createFilesStore } from './files/store.ts'
 import { createDb, startDatabase } from './db.ts'
 import { createVault, parseKey } from './documents/crypto.ts'
 import { createDraftService } from './drafts.ts'
@@ -76,6 +78,11 @@ const app = createApp({
   },
   auth: config.auth,
   workout: { catalog },
+  files: {
+    store: createFilesStore(config.files.dir),
+    links: createLinks(config.files.linkSecret),
+    publicUrl: config.files.publicUrl,
+  },
   documents: { vault: documentsKey ? createVault(documentsKey) : undefined },
 })
 

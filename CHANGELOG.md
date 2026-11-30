@@ -5,6 +5,11 @@ in alto. Ogni PR aggiunge la sua riga in cima, sotto il giorno del merge.
 Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 `sha-<commit>`.
 
+## 2026-11-30
+
+- File manager sulla cartella dei download: elenco, lettura e modifica di file di testo, nuova cartella, rinomina, sposta, elimina e scarica sotto `/downloads/files`; ogni file di un torrent ha il suo `path` (DL-012, [#252](https://github.com/1r0n51uv/ron1nOS/pull/252))
+- Link di download diretto firmato e a scadenza, apribile senza login: `POST /downloads/files/link` (DL-013, [#252](https://github.com/1r0n51uv/ron1nOS/pull/252))
+
 ## 2026-11-15
 
 - Le ricette hanno le categorie (pranzo, cena, spuntino, freddo, caldo) e possono essere composte da altre ricette (portata, contorno, pane o crackers); `PATCH /nutrition/recipes/{id}` cambia le sole categorie (NUT-037)
