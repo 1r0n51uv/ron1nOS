@@ -42,6 +42,8 @@ function appFor(list = [qbtTorrent({ hash: 'a'.repeat(40), save_path: `${dir}/Fi
   })
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const lei = (res: Response) => res.json() as Promise<any>
 const json = (method: string, body: unknown) => ({
   method,
   headers: { 'content-type': 'application/json' },
@@ -52,7 +54,7 @@ const url = (path: string, q = '') => `/api/v1/downloads/files${path}${q}`
 describe('elenco', () => {
   it('prima le cartelle, poi i file', async () => {
     const res = await appFor().request(url('', '?path=/'))
-    const { entries } = await res.json()
+    const { entries } = await lei(res)
     expect(entries.map((e: { name: string }) => e.name)).toEqual(['Film', 'fuga', 'b.bin'])
     expect(entries[0]).toMatchObject({ kind: 'folder', path: '/Film' })
     expect(entries[2]).toMatchObject({ kind: 'file', size: 3 })
@@ -61,7 +63,7 @@ describe('elenco', () => {
   it('non esce dalla radice, né con .. né con un link simbolico', async () => {
     const app = appFor()
     // `..` oltre la radice si ferma alla radice.
-    expect((await (await app.request(url('', '?path=/../'))).json()).path).toBe('/')
+    expect((await lei(await app.request(url('', '?path=/../')))).path).toBe('/')
     expect((await app.request(url('', '?path=/Film/../../x'))).status).toBe(404)
     expect((await app.request(url('', '?path=/fuga'))).status).toBe(400)
     expect((await app.request(url('/content', '?path=/fuga/segreto.txt'))).status).toBe(400)
@@ -72,14 +74,14 @@ describe('elenco', () => {
     const app = createApp({ qbt: fakeQbt() })
     const res = await app.request(url(''))
     expect(res.status).toBe(503)
-    expect((await res.json()).error).toBe('files_disabled')
+    expect((await lei(res)).error).toBe('files_disabled')
   })
 })
 
 describe('testo', () => {
   it('legge e riscrive un file di testo', async () => {
     const app = appFor()
-    expect((await (await app.request(url('/content', '?path=/Film/a.txt'))).json()).content).toBe('ciao')
+    expect((await lei(await app.request(url('/content', '?path=/Film/a.txt')))).content).toBe('ciao')
     const put = await app.request(url('/content'), json('PUT', { path: '/Film/a.txt', content: 'nuovo' }))
     expect(put.status).toBe(204)
     expect(await readFile(join(dir, 'Film', 'a.txt'), 'utf8')).toBe('nuovo')
@@ -96,7 +98,7 @@ describe('cartelle, rinomina, sposta, elimina', () => {
     const app = appFor()
     const ok = await app.request(url('/folders'), json('POST', { path: '/', name: 'Serie' }))
     expect(ok.status).toBe(201)
-    expect((await ok.json()).path).toBe('/Serie')
+    expect((await lei(ok)).path).toBe('/Serie')
     expect((await app.request(url('/folders'), json('POST', { path: '/', name: 'Serie' }))).status).toBe(409)
     expect((await app.request(url('/folders'), json('POST', { path: '/', name: 'a/b' }))).status).toBe(400)
   })
@@ -104,9 +106,9 @@ describe('cartelle, rinomina, sposta, elimina', () => {
   it('rinomina e sposta', async () => {
     const app = appFor()
     const r = await app.request(url('/move'), json('POST', { path: '/Film/a.txt', name: 'z.txt' }))
-    expect((await r.json()).path).toBe('/Film/z.txt')
+    expect((await lei(r)).path).toBe('/Film/z.txt')
     const m = await app.request(url('/move'), json('POST', { path: '/Film/z.txt', to: '/' }))
-    expect((await m.json()).path).toBe('/z.txt')
+    expect((await lei(m)).path).toBe('/z.txt')
     expect(await readFile(join(dir, 'z.txt'), 'utf8')).toBe('ciao')
   })
 
@@ -142,7 +144,7 @@ describe('download e link', () => {
   it('il link firmato si apre, poi scade', async () => {
     const app = appFor()
     const res = await app.request(url('/link'), json('POST', { path: '/Film/a.txt', ttlSeconds: 3600 }))
-    const link = await res.json()
+    const link = await lei(res)
     expect(link.url.startsWith('https://home.test/api/v1/downloads/files/shared/')).toBe(true)
     expect(link.expiresAt).toBe('2026-11-30T11:00:00.000Z')
     const path = link.url.replace('https://home.test', '')
@@ -154,7 +156,7 @@ describe('download e link', () => {
 
   it('un link manomesso non vale; una cartella non ha link', async () => {
     const app = appFor()
-    const { url: link } = await (await app.request(url('/link'), json('POST', { path: '/b.bin' }))).json()
+    const { url: link } = await lei(await app.request(url('/link'), json('POST', { path: '/b.bin' })))
     const [payload] = link.split('/shared/')[1].split('.')
     expect((await app.request(url(`/shared/${payload}.xxxx`))).status).toBe(404)
     expect((await app.request(url('/link'), json('POST', { path: '/Film' }))).status).toBe(400)
@@ -167,6 +169,6 @@ describe('download e link', () => {
 describe('dettaglio torrent', () => {
   it('dà il percorso di ogni file per il file manager', async () => {
     const res = await appFor().request(`/api/v1/downloads/${'a'.repeat(40)}`)
-    expect((await res.json()).files[0].path).toBe('/Film/a.txt')
+    expect((await lei(res)).files[0].path).toBe('/Film/a.txt')
   })
 })

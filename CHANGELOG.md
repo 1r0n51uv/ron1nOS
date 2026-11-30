@@ -7,8 +7,8 @@ Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 
 ## 2026-11-30
 
-- File manager sulla cartella dei download: elenco, lettura e modifica di file di testo, nuova cartella, rinomina, sposta, elimina e scarica sotto `/downloads/files`; ogni file di un torrent ha il suo `path` (DL-012)
-- Link di download diretto firmato e a scadenza, apribile senza login: `POST /downloads/files/link` (DL-013)
+- File manager sulla cartella dei download: elenco, lettura e modifica di file di testo, nuova cartella, rinomina, sposta, elimina e scarica sotto `/downloads/files`; ogni file di un torrent ha il suo `path` (DL-012, [#252](https://github.com/1r0n51uv/ron1nOS/pull/252))
+- Link di download diretto firmato e a scadenza, apribile senza login: `POST /downloads/files/link` (DL-013, [#252](https://github.com/1r0n51uv/ron1nOS/pull/252))
 
 ## 2026-11-15
 
