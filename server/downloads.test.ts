@@ -92,15 +92,15 @@ describe('toDetail', () => {
       addedAt: '2023-11-14T22:13:20.000Z',
     })
     expect(detail.files).toEqual([
-      { index: 0, name: 'a.iso', size: 10, progress: 0.5, selected: true },
-      { index: 1, name: 'b.txt', size: 1, progress: 0, selected: false },
+      { index: 0, name: 'a.iso', size: 10, progress: 0.5, selected: true, path: null },
+      { index: 1, name: 'b.txt', size: 1, progress: 0, selected: false, path: null },
     ])
   })
 
   it('senza i campi opzionali usa zero e stringa vuota', () => {
     const detail = toDetail(torrent({}), [{ index: 0, name: 'a', size: 1 }])
     expect(detail).toMatchObject({ downloaded: 0, uploadSpeed: 0, ratio: 0, savePath: '' })
-    expect(detail.files[0]).toMatchObject({ progress: 0, selected: true })
+    expect(detail.files[0]).toMatchObject({ progress: 0, selected: true, path: null })
   })
 })
 

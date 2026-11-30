@@ -322,6 +322,37 @@ di implementazione):
 - Variabili nel `.env` dello stack ron1nOS: `QBT_URL`, `QBT_USERNAME`,
   `QBT_PASSWORD`. Nel repo solo `.env.example`.
 
+### DL-012 · File manager
+
+Stato: da fare
+
+Sfogliare la cartella dei download del server: elenco, lettura e modifica
+di file di testo (fino a 1 MB), nuova cartella, rinomina, sposta, elimina
+(le cartelle con il loro contenuto) e scarica. La radice è `FILES_DIR`,
+la cartella di qBittorrent montata nel container; nessun percorso ne esce,
+nemmeno con `..` o link simbolici. Ogni file del dettaglio di un torrent
+porta il suo `path` nel file manager.
+
+Accettazione:
+
+- [x] `GET /downloads/files`, `GET|PUT /downloads/files/content`, `POST /downloads/files/folders`, `POST /downloads/files/move`, `DELETE /downloads/files`, `GET /downloads/files/download` (con `Range`).
+- [x] Senza `FILES_DIR` le rotte rispondono 503 `files_disabled`.
+- [x] Un nome doppio è 409 `already_exists`; la radice non si elimina né si sposta.
+
+### DL-013 · Link di download diretto
+
+Stato: da fare
+
+`POST /downloads/files/link` dà un URL firmato (HMAC con
+`FILES_LINK_SECRET`, o a caso fino al riavvio) per un file, valido da 1
+minuto a 30 giorni (24 ore di base), che si apre senza login. Non si revoca:
+per annullare tutti i link si cambia il segreto. Dietro Cloudflare Access
+serve una policy Bypass per il percorso `/api/v1/downloads/files/shared/*`.
+
+Accettazione:
+
+- [x] Link scaduto, manomesso o di una cartella non si apre (404, 400).
+
 ### Dipendenze e ordine
 
 1. Stack `torrent` attivo sul server (ron1n, `infra/torrent`).

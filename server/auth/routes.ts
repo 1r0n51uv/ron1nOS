@@ -36,6 +36,9 @@ export type AuthDeps = {
 
 // Raggiungibili senza sessione.
 const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login'])
+// Link di download firmati (DL-013): la firma tiene il posto del login.
+const isSharedLink = (method: string, path: string) =>
+  method === 'GET' && path.startsWith('/api/v1/downloads/files/shared/')
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 const loginBody = z.object({ password: z.string().regex(/^\d{4}$/) })
@@ -91,7 +94,8 @@ export function createAuth({
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure: cookieSecure, httpOnly: true, sameSite: 'Strict' })
 
   const middleware: MiddlewareHandler = async (c, next) => {
-    if (!enabled || PUBLIC.has(`${c.req.method} ${c.req.path}`)) return next()
+    if (!enabled || PUBLIC.has(`${c.req.method} ${c.req.path}`) || isSharedLink(c.req.method, c.req.path))
+      return next()
     // Token dell'app iOS (AUTH-005): vale come una sessione. Un token
     // sbagliato è un 401, senza ripiegare sul cookie.
     const bearer = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1]

@@ -50,6 +50,19 @@ import { nutritionRoutes } from './nutrition/routes.ts'
 import type { Catalog } from './workout/catalog.ts'
 import { CatalogUnavailableError } from './workout/catalog.ts'
 import { workoutRoutes } from './workout/routes.ts'
+import { filesRoutes, InvalidFilesRequestError } from './files/routes.ts'
+import type { Links } from './files/links.ts'
+import { createLinks, InvalidLinkTtlError } from './files/links.ts'
+import type { FilesStore } from './files/store.ts'
+import {
+  createFilesStore,
+  FilesDisabledError,
+  InvalidPathError,
+  NotAFileError,
+  NotTextError,
+  PathExistsError,
+  PathNotFoundError,
+} from './files/store.ts'
 import { InvalidTorrentError, MAX_TORRENT_BYTES, parseTorrent } from './torrentfile.ts'
 
 export type ApiError = {
@@ -76,6 +89,9 @@ type Deps = {
   documents?: Omit<DocumentsDeps, 'database' | 'authEnabled'>
   // Versione dell'immagine e avvio (SET-012); di base dalle variabili d'ambiente.
   about?: AboutDeps
+  // File manager sulla cartella dei download (DL-012, DL-013); senza
+  // FILES_DIR il modulo risponde 503 `files_disabled`.
+  files?: { store?: FilesStore; links?: Links; publicUrl?: string }
 }
 
 class InvalidLinkError extends Error {}
@@ -92,6 +108,7 @@ export function createApp({
   workout = {},
   documents = {},
   about: aboutDeps,
+  files = {},
 }: Deps) {
   const app = new Hono()
   const auth = createAuth({ ...authDeps, database })
@@ -191,12 +208,18 @@ export function createApp({
   })
 
   // Dettaglio di un torrent con i suoi file (DL-011).
+  const filesStore = files.store ?? createFilesStore(undefined)
+  app.route(
+    '/api/v1/downloads/files',
+    filesRoutes({ store: filesStore, links: files.links ?? createLinks(), publicUrl: files.publicUrl }),
+  )
+
   app.get('/api/v1/downloads/:hash', async (c) => {
     const hash = c.req.param('hash')
     if (!isInfohash(hash)) throw new TorrentNotFoundError()
     const [torrent] = (await qbt.torrents({ hashes: [hash] })).filter((t) => !isDraft(t))
     if (!torrent) throw new TorrentNotFoundError()
-    return c.json(toDetail(torrent, (await qbt.files(torrent.hash)) ?? []))
+    return c.json(toDetail(torrent, (await qbt.files(torrent.hash)) ?? [], filesStore.fromSavePath))
   })
 
   // Modulo Server (docs/specs/server.md): sola lettura da Glances.
@@ -232,6 +255,31 @@ export function createApp({
   app.all('/api/*', (c) => c.json<ApiError>({ error: 'not_found', message: 'Rotta non trovata' }, 404))
 
   app.onError((err, c) => {
+    if (err instanceof FilesDisabledError) {
+      return c.json<ApiError>({ error: 'files_disabled', message: 'File manager non attivo' }, 503)
+    }
+    if (err instanceof PathNotFoundError) {
+      return c.json<ApiError>({ error: 'not_found', message: 'File o cartella non trovati' }, 404)
+    }
+    if (err instanceof PathExistsError) {
+      return c.json<ApiError>(
+        { error: 'already_exists', message: 'Esiste già un elemento con questo nome' },
+        409,
+      )
+    }
+    if (err instanceof NotTextError) {
+      return c.json<ApiError>({ error: 'not_text', message: 'Il file non è un testo o supera 1 MB' }, 415)
+    }
+    if (err instanceof NotAFileError) {
+      return c.json<ApiError>({ error: 'invalid_request', message: 'Il percorso non è di questo tipo' }, 400)
+    }
+    if (
+      err instanceof InvalidPathError ||
+      err instanceof InvalidFilesRequestError ||
+      err instanceof InvalidLinkTtlError
+    ) {
+      return c.json<ApiError>({ error: 'invalid_request', message: 'Richiesta non valida' }, 400)
+    }
     if (err instanceof QbtUnreachableError) {
       return c.json<ApiError>(
         { error: 'qbittorrent_unreachable', message: 'qBittorrent non raggiungibile' },
