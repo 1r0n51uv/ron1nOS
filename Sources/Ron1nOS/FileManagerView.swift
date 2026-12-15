@@ -81,7 +81,7 @@
       .task(id: sessione.versione) { await carica() }
       .aggiornaOgni(15) { await carica() }
       .confirmationDialog(scelta?.name ?? "", isPresented: $azioni, titleVisibility: .visible) {
-        if let voce = scelta { menuAzioni(voce) }
+        if let voce = scelta { menuAzioni(voce, nelFoglio: true) }
       }
       .alert("Nuova cartella", isPresented: $nuovaCartella) {
         TextField("Nome", text: $nome)
@@ -195,10 +195,10 @@
 
     /// Le azioni di una voce, nel menu tenuto premuto e nel foglio del tocco.
     @ViewBuilder
-    private func menuAzioni(_ voce: VoceFile) -> some View {
+    private func menuAzioni(_ voce: VoceFile, nelFoglio: Bool = false) -> some View {
       if !voce.eCartella {
         Button("Scarica", systemImage: "arrow.down.circle") { scarico.scarica(voce.path, sessione: sessione) }
-        MenuLink(path: voce.path, scarico: scarico)
+        MenuLink(path: voce.path, scarico: scarico, piatto: nelFoglio)
         if voce.modificabile {
           Button("Modifica", systemImage: "pencil") { daModificare = voce }
         }

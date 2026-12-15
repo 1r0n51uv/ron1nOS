@@ -82,12 +82,23 @@
   struct MenuLink: View {
     let path: String
     @ObservedObject var scarico: ScaricoFile
+    /// Un foglio di azioni (`confirmationDialog`) non mostra un menu dentro
+    /// un menu: lì le durate sono pulsanti in fila, uno per durata.
+    var piatto = false
     @EnvironmentObject private var sessione: Sessione
 
     var body: some View {
-      Menu("Link diretto", systemImage: "link") {
+      if piatto {
         ForEach(DurataLink.allCases, id: \.self) { durata in
-          Button("Vale \(durata.titolo)") { scarico.link(path, durata: durata, sessione: sessione) }
+          Button("Link diretto · vale \(durata.titolo)", systemImage: "link") {
+            scarico.link(path, durata: durata, sessione: sessione)
+          }
+        }
+      } else {
+        Menu("Link diretto", systemImage: "link") {
+          ForEach(DurataLink.allCases, id: \.self) { durata in
+            Button("Vale \(durata.titolo)") { scarico.link(path, durata: durata, sessione: sessione) }
+          }
         }
       }
     }
