@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-App iOS di ron1nOS. Documentazione, commenti e testi dell'interfaccia in
+App iOS di ron1nOS, nella cartella `ios/` della repo del web: i percorsi qui
+sotto partono da lì. Documentazione, commenti e testi dell'interfaccia in
 italiano.
 
 - Niente Mac e niente Xcode: il progetto è un pacchetto SwiftPM che xtool
@@ -18,7 +19,7 @@ italiano.
   test in `Tests/Ron1nKitTests`: deve compilare e passare su Linux. In
   `Sources/Ron1nOS` solo SwiftUI, racchiuso in `#if canImport(SwiftUI)`.
 - Stessa API della dashboard web: `/api/v1` di ron1nOS, descritta in
-  `api/openapi.yaml` di quel repo. Una funzione nuova che serve all'app va
+  `../api/openapi.yaml`. Una funzione nuova che serve all'app va
   prima nell'API, non duplicata qui.
 - Stile ron1nOS (IOS-043): nero, vetro neutro e una tinta per modulo
   (`Modulo` e `Palette` in Ron1nKit: Nutrizione verde, Server azzurro,
@@ -35,7 +36,7 @@ italiano.
 - Ogni PR porta i suoi test. Non disattivare né saltare test per far
   passare la CI.
 - Ogni PR aggiunge in cima a `CHANGELOG.md` la sezione
-  `## 0.1.N · AAAA-MM-GG`, con N = commit di main + 1, e righe su cosa
+  `## 0.1.N · AAAA-MM-GG`, con N = commit di main + 1 (`git rev-list --count main`, web compreso), e righe su cosa
   cambia per chi usa l'app: diventano le note della versione su SideStore.
 - Branch con l'id del requisito, per esempio `ios-001-app-prova-xtool`.
 - Per rivedere un'interfaccia o una PR con UI usa la skill `apple-design`

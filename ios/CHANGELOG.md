@@ -7,7 +7,8 @@ note di SideStore (IOSB-005).
 
 Ogni PR aggiunge in cima la sua sezione `## 0.1.N · AAAA-MM-GG`, con N =
 commit di main + 1 (il merge squash ne aggiunge uno), e righe brevi su cosa
-cambia per chi usa l'app. Se il numero non torna, SideStore mostra i titoli
+cambia per chi usa l'app. Dal 22 dicembre 2026 l'app sta nella repo di ron1nOS: N conta anche i commit
+del web e salta. Se il numero non torna, SideStore mostra i titoli
 dei commit.
 
 ## 0.1.84 · 2026-12-15

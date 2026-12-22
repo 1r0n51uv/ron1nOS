@@ -1,7 +1,8 @@
 # ron1nOS iOS
 
-L'app iOS di [ron1nOS](https://github.com/1r0n51uv/ron1nOS), la dashboard
-dell'homelab ron1n. Usa la stessa API `/api/v1` della dashboard web, su
+L'app iOS di [ron1nOS](../README.md), la dashboard dell'homelab ron1n. Fino al
+22 dicembre 2026 stava nel repo `ron1nos-ios`; i numeri di PR e issue nel suo
+changelog sono di quel repo. Lo sviluppo è in pausa. Usa la stessa API `/api/v1` della dashboard web, su
 `https://home.ron1n.space`, dietro Cloudflare Access.
 
 Si compila su Linux con [xtool](https://github.com/xtool-org/xtool), sul
@@ -19,7 +20,7 @@ e test della logica; l'app vera la compila xtool nel container del builder
 sul server. Sul computer di sviluppo può mancare la libc di sviluppo e
 `swift build` non parte: non è un errore del progetto, si guarda la CI.
 
-Per provare la logica a mano serve Swift 6.4 per Linux, meglio nel
+I comandi si lanciano da questa cartella. Per provare la logica a mano serve Swift 6.4 per Linux, meglio nel
 container `swift:6.4.1-noble`:
 
 ```sh
@@ -38,7 +39,8 @@ docker compose -f infra/ios/compose.yaml run --rm ios-builder build
 
 ## Aggiornamenti
 
-Ogni merge su `main` arriva da solo: il server controlla `main` ogni 5
+Quando la compilazione automatica è accesa (dal 22 dicembre 2026 è in pausa),
+ogni merge su `main` che tocca `ios/` arriva da solo: il server controlla `main` ogni 5
 minuti, compila e pubblica la nuova versione nella source di SideStore.
 In SideStore, una volta: **Sources → +** e
 `https://ios.ron1n.space/sidestore/source.json`, poi installa ron1nOS da
