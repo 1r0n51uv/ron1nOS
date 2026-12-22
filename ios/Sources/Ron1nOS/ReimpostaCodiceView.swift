@@ -112,7 +112,11 @@
           avviso = "Il server non ha riconosciuto Cloudflare Access."
         }
       } catch let errore as APIError {
-        avviso = errore.titolo
+        if case .accesso = errore {
+          avviso = "\(errore.titolo): prima salva quella nuova in Cloudflare Access, qui sotto."
+        } else {
+          avviso = errore.titolo
+        }
       } catch {
         avviso = "Codice cambiato, ma il Portachiavi non l'ha salvato: entra con quello nuovo."
         fatto()

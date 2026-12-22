@@ -224,6 +224,9 @@ public struct APIClient: Sendable {
     intestazioni()
 
     var (data, http) = try await invio(request)
+    // Prima di tutto Access: con la chiave sbagliata il codice di ron1nOS non
+    // c'entra, e rifare il login chiederebbe Face ID per niente.
+    if APIClient.fermataDaAccess(http) { throw .accesso(conToken: credenziali != nil) }
     // Un 401 con la sessione in mano è spesso un intoppo passeggero del
     // backend (riavvio, database che parte): si riprova una volta. Con la
     // sessione davvero scaduta costa mezzo secondo.
@@ -241,7 +244,7 @@ public struct APIClient: Sendable {
         (data, http) = try await invio(request)
       }
     }
-    if APIClient.versoAccess(http) { throw .accesso(conToken: credenziali != nil) }
+    if APIClient.fermataDaAccess(http) { throw .accesso(conToken: credenziali != nil) }
     if http.statusCode == 401 { throw .login(conSessione: usata != nil) }
     return (data, http)
   }
@@ -273,6 +276,15 @@ public struct APIClient: Sendable {
   /// non lo spezza in due segmenti.
   public static func segmento(_ testo: String) -> String {
     testo.replacingOccurrences(of: "%", with: "%25").replacingOccurrences(of: "/", with: "%2F")
+  }
+
+  /// Cloudflare Access ha risposto al posto del server: con un redirect al suo
+  /// login se manca il service token, con un 401 suo se il token non vale. Il
+  /// 401 di ron1nOS non ha quell'header.
+  static func fermataDaAccess(_ http: HTTPURLResponse) -> Bool {
+    versoAccess(http)
+      || ([401, 403].contains(http.statusCode)
+        && http.value(forHTTPHeaderField: "Cf-Access-Domain") != nil)
   }
 
   /// Un redirect verso il login di Cloudflare Access

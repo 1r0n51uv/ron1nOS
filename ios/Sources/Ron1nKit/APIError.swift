@@ -71,7 +71,7 @@ public enum APIError: Error, Equatable, Sendable {
     case .nonRaggiungibile: "Server non raggiungibile"
     case .certificato: "Certificato non attendibile"
     case .accesso(conToken: false): "Manca l'accesso"
-    case .accesso(conToken: true): "Accesso rifiutato"
+    case .accesso(conToken: true): "Chiave Cloudflare non valida"
     case .login(conSessione: false): "Manca l'accesso a ron1nOS"
     case .login(conSessione: true): "Sessione ron1nOS scaduta"
     case .stato(let codice): "Errore del server · \(codice)"
@@ -92,8 +92,8 @@ public enum APIError: Error, Equatable, Sendable {
       "Cloudflare Access chiede il service token dell'app. Apri Altro › Impostazioni › Accesso e "
         + "incolla Client ID e Client Secret."
     case .accesso(conToken: true):
-      "Cloudflare Access non accetta il token salvato: forse è scaduto o è stato revocato. "
-        + "Apri Altro › Impostazioni › Accesso e incolla quello nuovo."
+      "Cloudflare Access non accetta la chiave salvata: è scaduta o è stata cambiata. "
+        + "Apri Impostazioni › Accesso e copia quella nuova dal vault."
     case .login(conSessione: false):
       "ron1nOS chiede la password della dashboard. Inseriscila in Altro › Impostazioni › Accesso."
     case .login(conSessione: true):
