@@ -5,6 +5,8 @@ name: release
 on:
   push:
     branches: [main]
+    # L'app iOS non sta nell'immagine.
+    paths-ignore: [ios/**, .github/workflows/ios.yml]
 
 permissions:
   contents: read

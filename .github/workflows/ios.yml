@@ -1,0 +1,61 @@
+# Verifica delle PR che toccano l'app iOS in ios/ (IOS-001): formato e lint,
+# build e test della logica, su Linux. L'IPA non si compila qui: l'SDK di
+# Apple sta solo sul server (builder dell'hub ron1n, spec IOSB). Il web ha il
+# suo ci.yml. Il job interfaccia (IOS-013) compila anche SwiftUI per iOS su un
+# runner macOS di GitHub, gratuito per i repository pubblici: solo un
+# controllo, niente firma né IPA.
+name: ios
+
+on:
+  pull_request:
+    paths: [ios/**, .github/workflows/ios.yml]
+  push:
+    branches: [main]
+    paths: [ios/**, .github/workflows/ios.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+# I comandi girano nella cartella dell'app.
+defaults:
+  run:
+    working-directory: ios
+
+jobs:
+  logica:
+    runs-on: ubuntu-latest
+    # Stessa versione di Swift del builder (infra/ios/builder/Dockerfile).
+    container: swift:6.4.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Formato e lint
+        run: swift format lint --strict -r Sources Tests Package.swift
+      # Se il formato non torna, la patch da applicare finisce nel log.
+      - name: Diff del formato
+        if: failure()
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          swift format --in-place -r Sources Tests Package.swift
+          git diff
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test
+
+  interfaccia:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versione di Xcode
+        run: xcodebuild -version
+      # Nel log restano solo errori, avvisi del codice e l'esito.
+      - name: Build dell'interfaccia per iOS
+        run: |
+          set -o pipefail
+          xcodebuild build -scheme Ron1nOS -destination 'generic/platform=iOS' \
+            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO 2>&1 |
+            grep -E "(error|warning): |BUILD (SUCCEEDED|FAILED)"

@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-Dashboard web ron1nOS. Documentazione, commenti e testi dell'interfaccia in
+Dashboard web ron1nOS; l'app iOS sta in `ios/`, con il suo `CLAUDE.md` e il
+suo `CHANGELOG.md`. Documentazione, commenti e testi dell'interfaccia in
 italiano.
 
 - Per ora solo layout desktop (larghezza minima 1024px). Il mobile arriva

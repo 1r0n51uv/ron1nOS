@@ -5,6 +5,10 @@ in alto. Ogni PR aggiunge la sua riga in cima, sotto il giorno del merge.
 Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 `sha-<commit>`.
 
+## 2026-12-22
+
+- L'app iOS entra in questa repo, nella cartella `ios/`, con la sua storia; prima stava in `ron1nos-ios`. La sua CI parte solo quando cambia lei, e una modifica alla sola app non pubblica una nuova immagine del web
+
 ## 2026-11-30
 
 - File manager sulla cartella dei download: elenco, lettura e modifica di file di testo, nuova cartella, rinomina, sposta, elimina e scarica sotto `/downloads/files`; ogni file di un torrent ha il suo `path` (DL-012, [#252](https://github.com/1r0n51uv/ron1nOS/pull/252))
