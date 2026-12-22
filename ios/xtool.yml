@@ -1,0 +1,4 @@
+version: 1
+bundleID: home.ron1n.ios
+infoPath: Info.plist
+iconPath: Icon.png
