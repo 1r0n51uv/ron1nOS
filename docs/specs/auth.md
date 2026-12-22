@@ -114,6 +114,25 @@ Accettazione:
 Chi aveva già un `AUTH_PASSWORD_HASH` di una password lunga deve generarne
 uno nuovo: la vecchia password non entra più.
 
+#### AUTH-008 · Reimpostare il codice
+
+Stato: in corso · Richiesta del proprietario il 2026-12-22
+
+Chi ha dimenticato il codice ne sceglie uno nuovo dall'app iOS.
+
+Accettazione:
+
+- [ ] `PUT /auth/code` accetta 4 cifre senza chiedere quelle vecchie.
+- [ ] Passa solo con la prova di Cloudflare Access: firma, applicazione,
+      emittente e scadenza del JWT, non il solo header.
+- [ ] Senza `ACCESS_TEAM` e `ACCESS_AUD` la rotta risponde 409.
+- [ ] Il codice nuovo vale subito e ovunque, al posto di `AUTH_PASSWORD_HASH`;
+      nel database c'è solo il suo hash.
+- [ ] Le altre sessioni si chiudono; i token dell'app e di Chopper restano.
+
+Chi ha la chiave di Access dell'app può quindi cambiare il codice: è il
+prezzo per poterlo recuperare.
+
 ## Decisioni
 
 Prese il 2026-10-22.

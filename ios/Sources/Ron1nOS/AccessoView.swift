@@ -20,6 +20,7 @@
     @State private var haSessione = false
     @State private var inCorso = false
     @State private var login = StatoLogin.inCorso
+    @State private var reimposta = false
 
     private var autenticazione: Autenticazione { sessione.autenticazione }
 
@@ -93,8 +94,28 @@
           }
         }
         .buttonStyle(StilePremuto())
+        Button("Codice dimenticato · reimposta") { reimposta = true }
+          .font(.footnote.weight(.medium))
+          .foregroundStyle(haToken ? ciano : Stile.testoTenue)
+          .frame(minHeight: 44)
+          .contentShape(Rectangle())
+          .disabled(inCorso || !haToken)
+          .accessibilityHint("Sceglie un codice nuovo, senza sapere quello vecchio")
+        if !haToken {
+          Text("Per reimpostarlo serve prima il service token qui sotto.")
+            .font(.footnote)
+            .foregroundStyle(Stile.testoTenue)
+        }
       }
       .glassPanel()
+      .sheet(isPresented: $reimposta) {
+        ReimpostaCodiceView(ricordaConFaceID: ricordaConFaceID) {
+          password = ""
+          avvisoLogin = nil
+          cambiato()
+        }
+        .environmentObject(sessione)
+      }
     }
 
     /// Solo cifre, al massimo 4.
@@ -116,7 +137,7 @@
         }
         Text(
           "Il service token fa entrare l'app senza il codice via email. "
-            + "Sul server è in ~/.cf-home/ron1nos-ios.json: copialo tutto e tocca Incolla."
+            + "È nel vault, alla voce Accesso Cloudflare dell'app iOS: utente e password sono Client ID e Secret."
         )
         .font(.footnote)
         .foregroundStyle(Stile.testoTenue)

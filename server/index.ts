@@ -3,6 +3,7 @@ import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net'
 import { serve } from '@hono/node-server'
 
 import { createApp } from './app.ts'
+import { createAccessVerifier } from './auth/access.ts'
 import { isPasswordHash } from './auth/password.ts'
 import { loadConfig } from './config.ts'
 import { createLinks } from './files/links.ts'
@@ -76,7 +77,7 @@ const app = createApp({
     sync,
     photos: config.photos && createPhotoGenerator(config.photos),
   },
-  auth: config.auth,
+  auth: { ...config.auth, access: config.access && createAccessVerifier(config.access) },
   workout: { catalog },
   files: {
     store: createFilesStore(config.files.dir),

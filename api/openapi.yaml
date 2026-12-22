@@ -71,6 +71,51 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+  /auth/code:
+    put:
+      summary: Reimposta il codice a 4 cifre (AUTH-008)
+      description: >
+        Non chiede il codice vecchio né una sessione: vale la prova di
+        Cloudflare Access (`Cf-Access-Jwt-Assertion`), che la richiesta porta
+        solo se è passata da lì. Chiude tutte le sessioni e ne apre una nuova,
+        nel cookie; i token (AUTH-005) restano.
+      operationId: resetCode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: "^[0-9]{4}$", description: Il codice nuovo. }
+      responses:
+        "200":
+          description: Codice cambiato, sessione creata.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, expiresAt]
+                properties:
+                  enabled: { type: boolean, const: true }
+                  expiresAt: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403":
+          description: "`access_required`: manca una prova di Access valida; `forbidden_origin`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`auth_disabled`, o `reset_unavailable` se il server non conosce Access."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
   /auth/logout:
     post:
       summary: Chiude la sessione di questo client

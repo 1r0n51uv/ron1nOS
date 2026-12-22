@@ -82,6 +82,15 @@ public enum EsitoAccesso: Equatable, Sendable {
   case troppiTentativi
 }
 
+/// Com'è andata la richiesta di un codice nuovo.
+public enum EsitoReimpostazione: Equatable, Sendable {
+  case fatto(CookieSessione)
+  /// Il server non ha la prova che la richiesta è passata da Access.
+  case rifiutata
+  /// Il server non lo permette, o il login è spento.
+  case nonAttiva
+}
+
 extension APIClient {
   /// `POST /auth/login`: la sessione arriva nel cookie della risposta.
   public func accedi(password: String) async throws(APIError) -> EsitoAccesso {
@@ -106,6 +115,29 @@ extension APIClient {
       return .entrato(cookie)
     case 409: return .loginSpento
     case 429: return .troppiTentativi
+    case let codice: throw .stato(codice)
+    }
+  }
+
+  /// `PUT /auth/code`: un codice nuovo senza sapere il vecchio (IOS-095). Il
+  /// server si fida solo di chi è passato da Cloudflare Access; la sessione
+  /// nuova arriva nel cookie, le altre si chiudono.
+  public func reimposta(codice: String) async throws(APIError) -> EsitoReimpostazione {
+    struct Corpo: Encodable, Sendable { let code: String }
+    let corpo: Data
+    do {
+      corpo = try JSONEncoder().encode(Corpo(code: codice))
+    } catch {
+      throw .rispostaInattesa(codice: nil)
+    }
+    let (_, http) = try await risposta("auth/code", metodo: "PUT", corpo: corpo)
+    switch http.statusCode {
+    case 200:
+      guard let cookie = CookieSessione.leggi(da: http) else { throw .rispostaInattesa(codice: nil) }
+      return .fatto(cookie)
+    case 403: return .rifiutata
+    // Un server di prima non ha la rotta.
+    case 404, 409: return .nonAttiva
     case let codice: throw .stato(codice)
     }
   }
