@@ -100,10 +100,12 @@
       }
     }
 
-    /// Senza sessione le rotte rispondono 401: la Home invita ad accedere.
+    /// Senza sessione le rotte rispondono 401, senza la chiave giusta le ferma
+    /// Cloudflare: in tutti e due i casi la Home manda all'accesso.
     private var daAccedere: Bool {
       for errore in [erroreDi(server), erroreDi(download), erroreDi(giornoNutrizione)] {
         if let errore, case .login = errore { return true }
+        if let errore, case .accesso = errore { return true }
       }
       return false
     }
@@ -113,10 +115,18 @@
       return nil
     }
 
+    /// La chiave di Cloudflare viene prima del codice: senza, il codice non
+    /// arriva nemmeno al server.
+    private var erroreAccess: APIError? {
+      [erroreDi(server), erroreDi(download), erroreDi(giornoNutrizione)].compactMap { $0 }
+        .first { if case .accesso = $0 { true } else { false } }
+    }
+
     private var invito: some View {
       StatoVuoto(
-        simbolo: "key.fill", titolo: "Manca l'accesso",
-        testo: "Entra con il codice di ron1nOS: serve una volta, poi lo ricorda Face ID.",
+        simbolo: "key.fill", titolo: erroreAccess?.titolo ?? "Manca l'accesso",
+        testo: erroreAccess?.suggerimento
+          ?? "Entra con il codice di ron1nOS: serve una volta, poi lo ricorda Face ID.",
         tinta: Stile.brandTesto
       ) {
         Button("Vai all'accesso") { sessione.scheda = .impostazioni }

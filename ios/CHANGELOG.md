@@ -11,6 +11,10 @@ cambia per chi usa l'app. Dal 22 dicembre 2026 l'app sta nella repo di ron1nOS: 
 del web e salta. Se il numero non torna, SideStore mostra i titoli
 dei commit.
 
+## 0.1.227 · 2026-12-22
+
+- Se la chiave di Cloudflare salvata nell'app non vale più, l'app lo dice e manda a cambiarla: prima sembrava un problema del codice di ron1nOS
+
 ## 0.1.226 · 2026-12-22
 
 - Home: la card "Accessi rapidi" con tutti i siti del server, che si aprono in Safari; tenendo premuto copi l'indirizzo

@@ -71,7 +71,7 @@ import Testing
 
   @Test func testiDellAccesso() {
     #expect(APIError.accesso(conToken: false).titolo == "Manca l'accesso")
-    #expect(APIError.accesso(conToken: true).suggerimento.contains("scaduto"))
+    #expect(APIError.accesso(conToken: true).suggerimento.contains("scaduta"))
     #expect(APIError.accesso(conToken: false).dettaglio == "HTTP 302 · Cloudflare Access")
   }
 }

@@ -41,6 +41,29 @@ final class TransportFinto: HTTPTransport, @unchecked Sendable {
 }
 
 @Suite struct APIClientTests {
+  @Test func laChiaveDiAccessSbagliataNonSembraUnLoginMancante() async {
+    // Così risponde Cloudflare a un service token revocato.
+    let transport = TransportFinto(
+      .risposta(401, #"{"status_code":401}"#, header: ["Cf-Access-Domain": "*.ron1n.space"]))
+    let client = APIClient(
+      credenziali: CredenzialiAccesso(clientId: "a.access", clientSecret: "vecchia"),
+      sessione: CookieSessione("viva"),
+      rinnovo: RinnovoSessione(cookie: TestoInMemoria("viva"), password: TestoInMemoria("1234")),
+      transport: transport)
+    await #expect(throws: APIError.accesso(conToken: true)) { try await client.me() }
+    // Nessun nuovo login: chiederebbe Face ID per niente.
+    #expect(transport.invii == 1)
+  }
+
+  @Test func ilQuattrocentounoDiRon1nOSRestaUnLogin() async {
+    let transport = TransportFinto(.risposta(401, #"{"error":"unauthenticated"}"#))
+    await #expect(throws: APIError.login(conSessione: false)) {
+      try await APIClient(
+        credenziali: CredenzialiAccesso(clientId: "a.access", clientSecret: "b"), transport: transport
+      ).me()
+    }
+  }
+
   @Test func healthChiamaIlPercorsoGiusto() async throws {
     let transport = TransportFinto(.risposta(200, #"{"ok":true,"database":"ok"}"#))
     let health = try await APIClient(transport: transport).health()
