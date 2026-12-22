@@ -3,7 +3,8 @@
   import SwiftUI
 
   /// La Home (IOS-043): la testata, il pasto di adesso con la spunta, poi
-  /// Server e Download affiancati e, se scarica qualcosa, i torrent attivi.
+  /// Server e Download affiancati, i torrent attivi se scarica qualcosa e in
+  /// fondo gli accessi rapidi ai siti del server.
   /// Si aggiorna ogni 5 secondi e con il gesto di tirare giù.
   struct HomeView: View {
     @EnvironmentObject private var sessione: Sessione
@@ -51,6 +52,9 @@
               .comparsa(3)
             }
           }
+          // Anche senza accesso: gli indirizzi servono sempre.
+          CardCollegamenti()
+            .comparsa(4)
         }
         .padding(.horizontal, Stile.margine)
         .padding(.top, 4)

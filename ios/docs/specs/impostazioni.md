@@ -30,3 +30,16 @@ Accettazione:
       quanto parte il prossimo. `Prova` chiede il permesso se serve e manda
       un avviso fra 10 secondi, per provare gli avvisi in background
       (IOS-075).
+
+### IOS-095 · Reimpostare il codice
+
+Stato: in corso · Parità: `AUTH-008` · Richiesta del proprietario il 2026-12-22
+
+Accettazione:
+
+- [ ] In Accesso, `Codice dimenticato · reimposta` chiede due volte un codice
+      nuovo di 4 cifre, poi Face ID o il codice del telefono.
+- [ ] Il codice cambia sul server e l'app resta entrata; quello salvato per
+      Face ID si aggiorna.
+- [ ] Senza il service token di Access il pulsante è spento e dice perché.
+- [ ] Se il server non lo permette, il codice resta quello di prima.

@@ -7,6 +7,7 @@ Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 
 ## 2026-12-22
 
+- Il codice a 4 cifre si reimposta con `PUT /auth/code`, senza sapere il vecchio, per chi è passato da Cloudflare Access; servono `ACCESS_TEAM` e `ACCESS_AUD` nel `.env` (AUTH-008)
 - L'app iOS entra in questa repo, nella cartella `ios/`, con la sua storia; prima stava in `ron1nos-ios`. La sua CI parte solo quando cambia lei, e una modifica alla sola app non pubblica una nuova immagine del web
 
 ## 2026-11-30

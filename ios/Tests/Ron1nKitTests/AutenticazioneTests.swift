@@ -103,6 +103,46 @@ private struct ArchivioRotto: ArchivioTesto {
     #expect(password.carica() == "vecchia")
   }
 
+  // MARK: - codice nuovo
+
+  @Test func ilCodiceNuovoPrendeIlPostoDelVecchio() async throws {
+    let cookie = TestoInMemoria("vecchio")
+    let password = TestoInMemoria("1111")
+    let token = ArchivioInMemoria(CredenzialiAccesso(clientId: "abc.access", clientSecret: "f00d"))
+    let transport = TransportFinto(.risposta(200, accesso, header: cookieNuovo))
+    let esito = try await autenticazione(transport, cookie: cookie, password: password, token: token)
+      .reimposta(codice: "1590", ricordaConFaceID: true)
+    #expect(esito == .fatto(CookieSessione("nuovo42")))
+    #expect(cookie.carica() == "nuovo42")
+    #expect(password.carica() == "1590")
+    let richiesta = transport.richiesta
+    #expect(richiesta?.httpMethod == "PUT")
+    #expect(richiesta?.url?.path == "/api/v1/auth/code")
+    #expect(richiesta?.httpBody.map { String(decoding: $0, as: UTF8.self) } == #"{"code":"1590"}"#)
+    #expect(richiesta?.value(forHTTPHeaderField: "CF-Access-Client-Id") == "abc.access")
+    #expect(richiesta?.value(forHTTPHeaderField: "Cookie") == nil)
+  }
+
+  @Test func senzaFaceIDIlCodiceVecchioNonResta() async throws {
+    let password = TestoInMemoria("1111")
+    _ = try await autenticazione(
+      TransportFinto(.risposta(200, accesso, header: cookieNuovo)), password: password
+    ).reimposta(codice: "1590", ricordaConFaceID: false)
+    #expect(password.carica() == nil)
+  }
+
+  @Test(arguments: [(403, EsitoReimpostazione.rifiutata), (404, .nonAttiva), (409, .nonAttiva)])
+  func codiceNonCambiatoLasciaTuttoComEra(codice: Int, atteso: EsitoReimpostazione) async throws {
+    let cookie = TestoInMemoria("vecchio")
+    let password = TestoInMemoria("1111")
+    let esito = try await autenticazione(
+      TransportFinto(.risposta(codice, "{}")), cookie: cookie, password: password
+    ).reimposta(codice: "1590", ricordaConFaceID: true)
+    #expect(esito == atteso)
+    #expect(cookie.carica() == "vecchio")
+    #expect(password.carica() == "1111")
+  }
+
   @Test func entraSenzaRinnovoESenzaCookie() async throws {
     let transport = TransportFinto(.risposta(200, accesso, header: cookieNuovo))
     _ = try await autenticazione(transport, cookie: TestoInMemoria("vecchio"))

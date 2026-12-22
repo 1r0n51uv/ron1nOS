@@ -81,6 +81,20 @@ public final class Autenticazione: Sendable {
     return esito
   }
 
+  /// Cambia il codice sul server senza sapere il vecchio e resta entrato con
+  /// quello nuovo. Il codice salvato per Face ID si aggiorna o si toglie:
+  /// quello vecchio non vale più. La sessione si salva per prima, così se il
+  /// Portachiavi rifiuta il codice si è comunque dentro.
+  public func reimposta(codice: String, ricordaConFaceID: Bool) async throws -> EsitoReimpostazione {
+    let base = APIClient(baseURL: indirizzo, credenziali: credenziali, transport: transport)
+    let esito = try await base.reimposta(codice: codice)
+    guard case .fatto(let nuova) = esito else { return esito }
+    try cookie.salva(nuova.valore)
+    try password.cancella()
+    if ricordaConFaceID { try password.salva(codice) }
+    return esito
+  }
+
   /// Chiude la sessione sul server, se risponde, e toglie sessione e
   /// password dal telefono comunque. Il token di Access resta.
   public func esci() async {

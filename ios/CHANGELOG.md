@@ -11,6 +11,12 @@ cambia per chi usa l'app. Dal 22 dicembre 2026 l'app sta nella repo di ron1nOS: 
 del web e salta. Se il numero non torna, SideStore mostra i titoli
 dei commit.
 
+## 0.1.226 · 2026-12-22
+
+- Home: la card "Accessi rapidi" con tutti i siti del server, che si aprono in Safari; tenendo premuto copi l'indirizzo
+- Impostazioni › Accesso: "Codice dimenticato · reimposta" sceglie un codice nuovo senza sapere quello vecchio, con la conferma di Face ID
+- Impostazioni › Accesso: dice dove trovare nel vault il service token di Cloudflare
+
 ## 0.1.84 · 2026-12-15
 
 - Torrent › File: toccando un file, il foglio delle azioni mostra anche "Link diretto" con le durate (1 ora, 24 ore, 7 o 30 giorni): prima il tasto mancava

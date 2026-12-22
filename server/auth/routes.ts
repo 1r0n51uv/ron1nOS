@@ -8,8 +8,10 @@ import { getConnInfo } from '@hono/node-server/conninfo'
 import { z } from 'zod'
 
 import type { Database } from '../db.ts'
+import type { AccessVerifier } from './access.ts'
+import { currentHash, saveHash } from './code.ts'
 import { createLoginLimiter, type LoginLimiter } from './limiter.ts'
-import { verifyPassword } from './password.ts'
+import { hashPassword, verifyPassword } from './password.ts'
 import {
   createSession,
   deleteAllSessions,
@@ -32,16 +34,22 @@ export type AuthDeps = {
   // false solo negli e2e su http://localhost.
   cookieSecure?: boolean
   limiter?: LoginLimiter
+  // Prova di Cloudflare Access per reimpostare il codice (AUTH-008); senza,
+  // il codice si cambia solo dal .env.
+  access?: AccessVerifier
 }
 
 // Raggiungibili senza sessione.
-const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login'])
+// `auth/code` serve a chi ha dimenticato il codice: al posto della sessione
+// chiede la prova di Access.
+const PUBLIC = new Set(['GET /api/v1/health', 'POST /api/v1/auth/login', 'PUT /api/v1/auth/code'])
 // Link di download firmati (DL-013): la firma tiene il posto del login.
 const isSharedLink = (method: string, path: string) =>
   method === 'GET' && path.startsWith('/api/v1/downloads/files/shared/')
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 const loginBody = z.object({ password: z.string().regex(/^\d{4}$/) })
+const codeBody = z.object({ code: z.string().regex(/^\d{4}$/) })
 const tokenBody = z.object({ name: z.string().trim().min(1).max(60) })
 
 const unauthenticated = (c: Context) =>
@@ -79,6 +87,7 @@ export function createAuth({
   database,
   cookieSecure = true,
   limiter = createLoginLimiter(),
+  access,
 }: AuthDeps) {
   const enabled = Boolean(passwordHash)
 
@@ -137,16 +146,39 @@ export function createAuth({
         429,
       )
     }
+    const db = database.db
+    if (!db || database.status() !== 'ok') return dbUnavailable(c)
     const parsed = loginBody.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success || !(await verifyPassword(parsed.data.password, passwordHash!))) {
+    const hash = await currentHash(db, passwordHash!)
+    if (!parsed.success || !(await verifyPassword(parsed.data.password, hash))) {
       limiter.fail(ip)
       console.warn(`login non riuscito da ${ip}`)
       return c.json({ error: 'invalid_password', message: 'Codice non valido' }, 401)
     }
-    const db = database.db
-    if (!db || database.status() !== 'ok') return dbUnavailable(c)
     limiter.reset(ip)
     await purgeExpired(db)
+    const { token, expiresAt } = await createSession(db, c.req.header('user-agent'))
+    writeCookie(c, token, expiresAt)
+    return c.json({ enabled: true, expiresAt: expiresAt.toISOString() })
+  })
+
+  // Codice nuovo anche senza sapere il vecchio (AUTH-008). Chiude tutte le
+  // sessioni e ne apre una per chi l'ha cambiato; i token restano.
+  routes.put('/code', async (c) => {
+    if (!enabled) return c.json({ error: 'auth_disabled', message: 'Login non attivo' }, 409)
+    if (!access) return c.json({ error: 'reset_unavailable', message: 'Reimpostazione non attiva' }, 409)
+    // Il cookie di Access viaggia anche da altri siti: l'origine conta.
+    if (!sameOrigin(c)) return c.json({ error: 'forbidden_origin', message: 'Origine non permessa' }, 403)
+    const who = await access(c.req.header('cf-access-jwt-assertion'))
+    if (!who) return c.json({ error: 'access_required', message: 'Serve Cloudflare Access' }, 403)
+    const parsed = codeBody.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ error: 'invalid_code', message: 'Servono 4 cifre' }, 400)
+    const db = database.db
+    if (!db || database.status() !== 'ok') return dbUnavailable(c)
+    await saveHash(db, await hashPassword(parsed.data.code))
+    await deleteAllSessions(db)
+    limiter.reset(clientIp(c))
+    console.warn(`codice reimpostato da ${who}`)
     const { token, expiresAt } = await createSession(db, c.req.header('user-agent'))
     writeCookie(c, token, expiresAt)
     return c.json({ enabled: true, expiresAt: expiresAt.toISOString() })
