@@ -5,6 +5,10 @@ in alto. Ogni PR aggiunge la sua riga in cima, sotto il giorno del merge.
 Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 `sha-<commit>`.
 
+## 2026-12-23
+
+- Revisione dell'architettura del 10 novembre in `docs/revisione-architettura.md`, con il piano in `docs/piano-revisione.md`
+
 ## 2026-12-22
 
 - README rifatti, quello dell'app iOS compreso: badge, funzionalità di ogni modulo e screenshot con dati di esempio ([#256](https://github.com/1r0n51uv/ron1nOS/pull/256))
