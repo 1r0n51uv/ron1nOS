@@ -39,7 +39,8 @@ Accettazione:
 
 - [ ] I widget stanno su 4 colonne in tre forme: quadrato, rettangolo, quadrato
       grande. Due quadrati si affiancano e non restano buchi.
-- [ ] In modifica si trascinano, si tolgono, cambiano forma e contenuto; fuori,
+- [ ] In modifica si trascinano tenendoli premuti, con la pagina che scorre
+      vicino ai bordi; si tolgono, cambiano forma e contenuto; fuori,
       lo stesso menu si apre tenendo premuto.
 - [ ] Il catalogo è diviso per gruppo e non offre quello che c'è già.
 - [ ] La disposizione sta sul server e sul telefono: senza rete la Home si apre
@@ -55,6 +56,7 @@ Accettazione:
 
 - [ ] I widget e la pagina Casa mostrano e comandano quello che c'è sul tablet
       all'ingresso, tranne Nuvio e il PIN.
+- [ ] Casa è una scheda della barra; ci portano anche i suoi widget.
 - [ ] Un tocco si vede subito; il dispositivo gira finché non risponde.
 - [ ] Un dispositivo con l'etichetta `conferma` chiede prima di spegnersi.
 - [ ] Senza Home Assistant collegato i widget lo dicono, e il resto funziona.

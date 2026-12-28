@@ -42,6 +42,24 @@ import Testing
     #expect(celle(d) == ["app.clock 0,0", "home.rooms 0,2"])
   }
 
+  @Test func ilDitoTrovaIlWidgetSotto() {
+    let d = DisposizioneHome([
+      w("app.clock", .piccolo), w("downloads.speed", .piccolo), w("home.scenes", .medio),
+    ])
+    let g = GeometriaHome(larghezza: 358, spazio: 12)
+    #expect(g.misura(2) == 173)
+    #expect(g.misura(4) == 358)
+    #expect(g.cornice(d.posti[1]) == .init(x: 185, y: 0, larga: 173, alta: 173))
+    #expect(g.cornice(d.posti[2]).y == 185)
+    #expect(g.bersaglio(di: "app.clock", x: 300, y: 80, in: d.posti) == "downloads.speed")
+    // Sopra di sé, o nello spazio tra due widget, non succede niente.
+    #expect(g.bersaglio(di: "app.clock", x: 80, y: 80, in: d.posti) == nil)
+    #expect(g.bersaglio(di: "app.clock", x: 179, y: 80, in: d.posti) == nil)
+    // Oltre il fondo si va in coda.
+    #expect(g.bersaglio(di: "app.clock", x: 80, y: 900, in: d.posti) == "home.scenes")
+    #expect(g.bersaglio(di: "home.scenes", x: 80, y: 900, in: d.posti) == nil)
+  }
+
   @Test func siCambianoMisuraEScelta() {
     var d = DisposizioneHome([w("server.metric", .piccolo)])
     #expect(d.widget[0].scelta == "cpu")

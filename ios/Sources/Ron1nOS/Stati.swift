@@ -43,13 +43,14 @@
         }
       }
       .animation(animazione, value: fase)
-      .onAppear {
+      .task {
         animazione =
           ridotto
           ? Animation.easeInOut(duration: 0.9).repeatForever(autoreverses: true)
           : Animation.linear(duration: 1.3).repeatForever(autoreverses: false)
-        // Solo le righe grigie: vedi `SfondoConAlone`.
-        fase = true
+        // Solo le righe grigie, a misure già decise: vedi `SfondoConAlone`.
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        if !Task.isCancelled { fase = true }
       }
       .accessibilityLabel("Caricamento")
     }

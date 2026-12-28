@@ -7,6 +7,7 @@
     var modulo: Modulo {
       switch self {
       case .home: .home
+      case .casa: .casa
       case .nutrizione: .nutrizione
       case .torrent: .torrent
       case .file: .file
@@ -15,7 +16,7 @@
     }
   }
 
-  /// L'app ha cinque pagine: Home, Nutrizione, Torrent, File e Impostazioni. Le
+  /// L'app ha sei pagine: Home, Casa, Nutrizione, Torrent, File e Impostazioni. Le
   /// apre la barra fluttuante di vetro in basso (IOS-044), che prende il
   /// posto di quella di sistema; toccare di nuovo la scheda attiva torna
   /// alla sua prima pagina.
@@ -27,7 +28,8 @@
 
     var body: some View {
       TabView(selection: $sessione.scheda) {
-        scheda(.home) { HomeView() }
+        scheda(.home) { HomeView(modello: sessione.modelloHome) }
+        scheda(.casa) { CasaView(modello: sessione.modelloHome) }
         scheda(.nutrizione) { NutrizioneView() }
         scheda(.torrent) { TorrentView() }
         scheda(.file) { FileManagerView() }

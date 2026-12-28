@@ -113,7 +113,6 @@
     var body: some View {
       let tinta = modulo == .home ? Stile.brand : modulo.colore
       ZStack {
-        Stile.sfondo
         RadialGradient(
           colors: [tinta.opacity(0.2), .clear],
           center: UnitPoint(x: fase ? 0.25 : 0.0, y: fase ? 0.05 : -0.05),
@@ -125,12 +124,18 @@
           colors: [Stile.foschia.opacity(0.18), .clear], center: UnitPoint(x: fase ? 0.6 : 0.3, y: 1.2),
           startRadius: 0, endRadius: 420)
       }
-      // L'animazione vale solo per gli aloni. Con `withAnimation` prendeva
-      // tutto quello che cambiava in quel momento: i campi di un foglio
-      // scorrevano su e giù senza fermarsi.
+      // L'animazione vale solo per gli aloni, e parte a pagina ferma: prende
+      // tutto quello che cambia in quel momento, anche le misure. Partendo
+      // all'apertura, lo sfondo si riempiva piano come un quadrato che cresce.
       .animation(.easeInOut(duration: 10).repeatForever(autoreverses: true), value: fase)
       .animation(.easeInOut(duration: 0.6), value: modulo)
-      .onAppear { fase = !ridotto }
+      // Il nero sta fuori: c'è tutto dal primo istante.
+      .background(Stile.sfondo)
+      .task {
+        guard !ridotto, !fase else { return }
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        if !Task.isCancelled { fase = true }
+      }
     }
   }
 
