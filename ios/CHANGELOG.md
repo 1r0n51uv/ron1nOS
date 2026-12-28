@@ -11,6 +11,13 @@ cambia per chi usa l'app. Dal 22 dicembre 2026 l'app sta nella repo di ron1nOS: 
 del web e salta. Se il numero non torna, SideStore mostra i titoli
 dei commit.
 
+## 0.1.233 · 2026-12-28
+
+- Home: i widget si spostano davvero. In modifica tieni premuto un widget e trascinalo; vicino ai bordi la pagina scorre da sola
+- Lo sfondo delle pagine c'è subito, senza riempirsi piano
+- Casa ha la sua icona nella barra in basso
+- La barra ha solo le icone: i nomi si tagliavano
+
 ## 0.1.232 · 2026-12-28
 
 - La Home si personalizza: 21 widget quadrati, rettangolari o grandi, da aggiungere, spostare, cambiare e togliere. Si comincia dal pulsante in alto a destra o tenendo premuto un widget; la disposizione resta salvata sul server

@@ -5,7 +5,7 @@
 
   /// Le pagine dell'app, nella barra in basso.
   enum Scheda: Hashable {
-    case home, nutrizione, torrent, file, impostazioni
+    case home, casa, nutrizione, torrent, file, impostazioni
   }
 
   /// Lo stato condiviso dell'app: l'accesso, la pagina aperta, il toast e un
@@ -28,6 +28,9 @@
     let notifiche = NotificheTorrent()
     /// I promemoria dei pasti programmati (IOS-035).
     let promemoriaPasti = PromemoriaNutrizione()
+
+    /// I dati della Home e della casa: uno solo per le due schede.
+    let modelloHome = ModelloHome()
 
     /// Cresce a ogni cambio dei segreti: le pagine ricaricano.
     @Published private(set) var versione = 0

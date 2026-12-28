@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
   import Ron1nKit
   import SwiftUI
+  import UIKit
 
   /// La Home (IOS-028): la testata, quello che è in corso se si muove qualcosa,
   /// poi i widget scelti nella loro griglia. `Modifica` li sposta, ne cambia la
@@ -8,11 +9,11 @@
   /// aggiorna ogni 5 secondi e con il gesto di tirare giù.
   struct HomeView: View {
     @EnvironmentObject private var sessione: Sessione
-    @StateObject private var modello = ModelloHome()
+    @ObservedObject var modello: ModelloHome
     @State private var modifica = false
-    @State private var trascinato: String?
+    @State private var trascina: Trascinamento?
+    @State private var larghezza: CGFloat = 0
     @State private var aggiungi = false
-    @State private var apriCasa = false
     @State private var chiedeRipristino = false
     @State private var aggiornando = false
 
@@ -41,10 +42,8 @@
         .animation(Stile.molla, value: attivita.map(\.id))
         .animation(Stile.molla, value: modifica)
       }
-      .onDrop(of: [.text], delegate: LascioFuori(trascinato: $trascinato))
       .paginaScheda()
       .navigationBarTitleDisplayMode(.inline)
-      .navigationDestination(isPresented: $apriCasa) { CasaView(modello: modello) }
       .sensoryFeedback(.impact(weight: .medium), trigger: modifica)
       .sensoryFeedback(.success, trigger: modello.riusciti)
       .sheet(isPresented: $aggiungi) {
@@ -82,15 +81,64 @@
         ForEach(modello.disposizione.posti, id: \.widget.id) { posto in
           if let tipo = posto.widget.tipo {
             CasellaWidget(
-              widget: posto.widget, tipo: tipo, modifica: modifica, trascinato: $trascinato, modello: modello,
-              entra: { modifica = true }
+              widget: posto.widget, tipo: tipo, modifica: modifica,
+              sollevato: trascina?.id == posto.widget.id,
+              modello: modello, entra: { modifica = true }, trascina: { trascinamento(posto.widget.id, $0) }
             ) {
-              VistaWidget(widget: posto.widget, tipo: tipo, modello: modello) { apriCasa = true }
+              VistaWidget(widget: posto.widget, tipo: tipo, modello: modello) { sessione.scheda = .casa }
             }
             .layoutValue(key: GrigliaHome.Cella.self, value: posto)
             .transition(.scale(scale: 0.8).combined(with: .opacity))
           }
         }
+      }
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: {
+        larghezza = $0
+      }
+      // La copia che segue il dito, sopra a tutti.
+      .overlay(alignment: .topLeading) {
+        if let t = trascina, let widget = modello.disposizione.widget.first(where: { $0.id == t.id }),
+          let tipo = widget.tipo
+        {
+          VistaWidget(widget: widget, tipo: tipo, modello: modello) {}
+            .background(
+              Stile.sfondo.opacity(0.85), in: RoundedRectangle(cornerRadius: Stile.raggio, style: .continuous)
+            )
+            .frame(width: t.partenza.larga, height: t.partenza.alta)
+            .scaleEffect(1.05)
+            .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+            .offset(x: t.x, y: t.y)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        }
+      }
+      .zIndex(1)
+    }
+
+    /// Il dito sopra la griglia: il widget prende il posto di quello che ha
+    /// sotto, e gli altri scorrono.
+    private func trascinamento(_ id: String, _ fase: TrascinaWidget.Fase) {
+      let geometria = GeometriaHome(larghezza: larghezza, spazio: GrigliaHome.spazio)
+      switch fase {
+      case .inizia:
+        guard let posto = modello.disposizione.posti.first(where: { $0.widget.id == id }) else { return }
+        withAnimation(Stile.molla) { trascina = Trascinamento(id: id, partenza: geometria.cornice(posto)) }
+      case .muove(let mosso):
+        guard var t = trascina, t.id == id else { return }
+        t.mosso = mosso
+        let sotto = geometria.bersaglio(
+          di: id, x: t.x + t.partenza.larga / 2, y: t.y + t.partenza.alta / 2, in: modello.disposizione.posti)
+        if let sotto, sotto != t.ultimo {
+          UISelectionFeedbackGenerator().selectionChanged()
+          modello.modifica { $0.sposta(id, al: sotto) }
+        }
+        t.ultimo = sotto
+        trascina = t
+      case .finisce:
+        withAnimation(Stile.molla) { trascina = nil }
       }
     }
 
@@ -167,15 +215,17 @@
         }
         .buttonStyle(StilePremuto())
         .frame(maxWidth: .infinity)
-        NotaWidget("Trascina per spostare. Il pulsante in basso a destra cambia forma e contenuto.")
-          .multilineTextAlignment(.center)
-          .frame(maxWidth: .infinity)
+        NotaWidget(
+          "Tieni premuto un widget e trascinalo. Il pulsante in basso a destra cambia forma e contenuto."
+        )
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
       }
     }
 
     private func fine() {
       modifica = false
-      trascinato = nil
+      trascina = nil
       Task { await modello.salva(sessione) }
     }
 

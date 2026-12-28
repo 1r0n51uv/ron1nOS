@@ -62,7 +62,7 @@
     let ritocco: (Scheda) -> Void
     @Namespace private var pillola
 
-    static let altezza: CGFloat = 64
+    static let altezza: CGFloat = 58
     /// Lo spazio che la barra toglie alla pagina: la capsula col suo bordo,
     /// lo stacco dal fondo e un po' d'aria sopra.
     static let ingombro: CGFloat = altezza + 10 + 2 + 16
@@ -85,28 +85,24 @@
       return Button {
         if attiva { ritocco(voce) } else { scheda = voce }
       } label: {
-        VStack(spacing: 3) {
-          Image(systemName: voce.modulo.simbolo)
-            .font(.system(size: 20, weight: .semibold))
-            .symbolEffect(.bounce, value: attiva)
-            .symbolEffectsRemoved(!attiva)
-          Text(voce.titolo)
-            .font(.system(size: 10, weight: .bold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-        }
-        .foregroundStyle(attiva ? tinta : Stile.testo.opacity(0.75))
-        .frame(maxWidth: .infinity, minHeight: BarraSchede.altezza - 10)
-        .background {
-          if attiva {
-            Capsule()
-              .fill(tinta.opacity(0.2))
-              .overlay(Capsule().strokeBorder(tinta.opacity(0.45), lineWidth: 0.75))
-              .shadow(color: tinta.opacity(0.4), radius: 10)
-              .matchedGeometryEffect(id: "pillola", in: pillola)
+        // Solo l'icona: con sei schede i nomi si tagliavano. Li legge
+        // VoiceOver.
+        Image(systemName: voce.modulo.simbolo)
+          .font(.system(size: 22, weight: .semibold))
+          .symbolEffect(.bounce, value: attiva)
+          .symbolEffectsRemoved(!attiva)
+          .foregroundStyle(attiva ? tinta : Stile.testo.opacity(0.75))
+          .frame(maxWidth: .infinity, minHeight: BarraSchede.altezza - 10)
+          .background {
+            if attiva {
+              Capsule()
+                .fill(tinta.opacity(0.2))
+                .overlay(Capsule().strokeBorder(tinta.opacity(0.45), lineWidth: 0.75))
+                .shadow(color: tinta.opacity(0.4), radius: 10)
+                .matchedGeometryEffect(id: "pillola", in: pillola)
+            }
           }
-        }
-        .contentShape(Capsule())
+          .contentShape(Capsule())
       }
       .buttonStyle(StilePremuto())
       .accessibilityLabel(voce.titolo)
@@ -115,11 +111,12 @@
   }
 
   extension Scheda {
-    static let tutte: [Scheda] = [.home, .nutrizione, .torrent, .file, .impostazioni]
+    static let tutte: [Scheda] = [.home, .casa, .nutrizione, .torrent, .file, .impostazioni]
 
     var titolo: String {
       switch self {
       case .home: "Home"
+      case .casa: "Casa"
       case .nutrizione: "Nutrizione"
       case .torrent: "Torrent"
       case .file: "File"

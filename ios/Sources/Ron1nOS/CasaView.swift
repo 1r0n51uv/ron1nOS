@@ -2,7 +2,7 @@
   import Ron1nKit
   import SwiftUI
 
-  /// La casa intera (IOS-029), dai widget della Home: scene, stanze con i loro
+  /// La scheda Casa (IOS-029), anche dai widget della Home: scene, stanze con i loro
   /// dispositivi, robot, cosa suona, PlayStation, consumi e automazioni.
   struct CasaView: View {
     @ObservedObject var modello: ModelloHome

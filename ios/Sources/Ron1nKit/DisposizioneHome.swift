@@ -110,6 +110,54 @@ public struct DisposizioneHome: Equatable, Sendable {
   }
 }
 
+/// Dalle celle ai punti dello schermo, e ritorno: serve a disegnare la griglia e
+/// a capire sopra quale widget sta il dito.
+public struct GeometriaHome: Equatable, Sendable {
+  public struct Cornice: Equatable, Sendable {
+    public let x: Double
+    public let y: Double
+    public let larga: Double
+    public let alta: Double
+
+    public func contiene(_ px: Double, _ py: Double) -> Bool {
+      px >= x && px <= x + larga && py >= y && py <= y + alta
+    }
+  }
+
+  public let larghezza: Double
+  public let spazio: Double
+
+  public init(larghezza: Double, spazio: Double) {
+    self.larghezza = larghezza
+    self.spazio = spazio
+  }
+
+  public var lato: Double {
+    let n = Double(DisposizioneHome.colonne)
+    return max(0, (larghezza - spazio * (n - 1)) / n)
+  }
+
+  public func misura(_ celle: Int) -> Double { lato * Double(celle) + spazio * Double(max(0, celle - 1)) }
+
+  public func cornice(_ posto: PostoWidget) -> Cornice {
+    Cornice(
+      x: (lato + spazio) * Double(posto.x), y: (lato + spazio) * Double(posto.y),
+      larga: misura(posto.widget.misura.colonne), alta: misura(posto.widget.misura.righe))
+  }
+
+  /// Il widget di cui prendere il posto con il centro del trascinato in
+  /// `x`, `y`: quello sotto, o l'ultimo se si è oltre il fondo. nil sopra di
+  /// sé o in uno spazio vuoto.
+  public func bersaglio(di id: String, x: Double, y: Double, in posti: [PostoWidget]) -> String? {
+    if let sotto = posti.first(where: { cornice($0).contiene(x, y) }) {
+      return sotto.widget.id == id ? nil : sotto.widget.id
+    }
+    let fondo = posti.map { cornice($0).y + cornice($0).alta }.max() ?? 0
+    guard y > fondo, let ultimo = posti.last?.widget.id, ultimo != id else { return nil }
+    return ultimo
+  }
+}
+
 extension DisposizioneHome: Codable {
   private struct Voce: Codable {
     let id: String
