@@ -6,7 +6,7 @@ import type { ModuleId } from '../dashboard/catalog.ts'
 import type { Database, Queryable } from '../db.ts'
 import { getPreferences } from './store.ts'
 
-// Prefisso delle rotte → modulo. I moduli senza rotte proprie (peso, casa,
+// Prefisso delle rotte → modulo. I moduli senza rotte proprie (peso,
 // note, container) si spengono solo nell'interfaccia.
 export const MODULE_ROUTES: [string, ModuleId][] = [
   ['/api/v1/nutrition', 'nutrition'],
@@ -14,6 +14,7 @@ export const MODULE_ROUTES: [string, ModuleId][] = [
   ['/api/v1/documents', 'documents'],
   ['/api/v1/downloads', 'downloads'],
   ['/api/v1/server', 'server'],
+  ['/api/v1/home', 'home'],
 ]
 
 export function moduleOf(path: string): ModuleId | null {

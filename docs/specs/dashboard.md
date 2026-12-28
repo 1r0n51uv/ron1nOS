@@ -200,9 +200,7 @@ Accettazione:
 - [x] `PUT /dashboard/layouts/iphone` rifiuta con `422` misure non ammesse,
       posizioni fuori dalle 4 colonne e sovrapposizioni, come per il
       desktop. Il layout del desktop non cambia.
-- [x] Layout predefinito dell'iPhone: `nutrition.summary` grande,
-      `workout.summary` medio, `server.metric` e `downloads.speed`
-      piccoli, `documents.summary` medio.
+- [x] Layout predefinito dell'iPhone: vedi DASH-013.
 - [x] Un layout `iphone` salvato prima di DASH-010 si converte da solo
       alla prima lettura (ogni widget diventa `medio`, nell'ordine di
       oggi).
@@ -211,6 +209,20 @@ Accettazione:
       `catalog.ts`, come l'app iOS.
 - [x] Schema e misure in `api/openapi.yaml`; test del catalogo, della
       validazione e della conversione.
+
+#### DASH-013 · Widget solo dell'iPhone
+
+Stato: in corso · Richiesta del proprietario il 2026-12-28
+
+La Home dell'app iOS si personalizza e ha widget che sul web non ci sono: la casa,
+gli accessi rapidi, incolla e scarica.
+
+Accettazione:
+
+- [x] Stanno in `IPHONE_CATALOG`, fuori dal catalogo del web; `GET /dashboard/catalog` li dà in `iphoneWidgets`.
+- [x] `home.device` ha una copia per dispositivo, con l'id `home.device:<entità>`.
+- [x] Un test confronta il catalogo dell'app (`CatalogoWidget.swift`) con questo.
+- [x] Il predefinito dell'iPhone è la Home dell'app, con la casa.
 
 ### Salvataggio
 

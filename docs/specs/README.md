@@ -14,6 +14,7 @@ https://github.com/1r0n51uv/ron1n/blob/main/docs/flusso-sviluppo.md.
 | ------------ | ---------------------------- | ----------- | --------------- |
 | Download     | [downloads.md](downloads.md) | `DL`        | `mod:downloads` |
 | Server       | [server.md](server.md)       | `SRV`       | `mod:server`    |
+| Casa         | [home.md](home.md)           | `HOME`      | `mod:home`      |
 | Nutrizione   | [nutrition.md](nutrition.md) | `NUT`       | `mod:nutrition` |
 | Documenti    | [documents.md](documents.md) | `DOC`       | `mod:documents` |
 | Login        | [auth.md](auth.md)           | `AUTH`      | `mod:auth`      |

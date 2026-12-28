@@ -61,6 +61,7 @@ public enum Palette {
   public static let nutrizione = ColoreRGB(hex: 0x34D399)
   public static let server = ColoreRGB(hex: 0x38BDF8)
   public static let torrent = ColoreRGB(hex: 0xFBBF24)
+  public static let casa = ColoreRGB(hex: 0xFB923C)
   public static let file = ColoreRGB(hex: 0xC4B5FD)
   public static let impostazioni = ColoreRGB(hex: 0xA5B4CB)
   /// I tre macro, nei grafici e nelle barre.

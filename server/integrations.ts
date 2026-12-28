@@ -3,6 +3,7 @@
 // token, indirizzi o errori grezzi: il messaggio si mostra così com'è.
 import type { Database } from './db.ts'
 import type { GlancesClient } from './glances.ts'
+import type { HomeAssistant } from './home/client.ts'
 import type { SyncRunner } from './nutrition/yazio.ts'
 import { syncEnabled, yazioLink } from './nutrition/yazio.ts'
 import type { QbtClient } from './qbittorrent.ts'
@@ -41,6 +42,7 @@ export type IntegrationDeps = {
   qbt: QbtClient
   glances?: GlancesClient
   yazio?: SyncRunner
+  home?: HomeAssistant
   now?: () => Date
 }
 
@@ -52,6 +54,7 @@ export function createIntegrations({
   qbt,
   glances,
   yazio,
+  home,
   now = () => new Date(),
 }: IntegrationDeps) {
   const checks: Record<IntegrationId, (verify: boolean) => Promise<Result>> = {
@@ -117,9 +120,14 @@ export function createIntegrations({
       }
     },
 
-    // Il modulo Casa non c'è ancora: niente da collegare per ora.
     async homeassistant() {
-      return { state: 'not_configured', message: 'Arriva con il modulo Casa', env: [] }
+      if (!home) return { state: 'not_configured', message: null, env: ['HASS_TOKEN'] }
+      try {
+        await home.call('get_config')
+        return ok
+      } catch {
+        return error('Non raggiungibile o token non valido')
+      }
     },
   }
 

@@ -23,6 +23,9 @@ import { DatabaseUnavailableError } from './db.ts'
 import type { DirectClient } from './direct/client.ts'
 import { DirectRejectedError, DirectUnreachableError } from './direct/client.ts'
 import { directRoutes, InvalidDirectActionError } from './direct/routes.ts'
+import type { HomeAssistant } from './home/client.ts'
+import { HomeNotConfiguredError, HomeUnavailableError } from './home/client.ts'
+import { homeRoutes, HomeTargetError } from './home/routes.ts'
 import type { DraftService } from './drafts.ts'
 import {
   createDraftService,
@@ -97,6 +100,8 @@ type Deps = {
   files?: { store?: FilesStore; links?: Links; publicUrl?: string }
   // Link, archivi e invii FTP (DL-014); senza, le rotte rispondono 503.
   direct?: DirectClient
+  // Home Assistant (HOME-001); senza token il modulo risponde 503.
+  home?: { ha?: HomeAssistant; now?: () => Date }
 }
 
 class InvalidLinkError extends Error {}
@@ -115,6 +120,7 @@ export function createApp({
   about: aboutDeps,
   files = {},
   direct,
+  home = {},
 }: Deps) {
   const app = new Hono()
   const auth = createAuth({ ...authDeps, database })
@@ -237,7 +243,7 @@ export function createApp({
   })
 
   // Servizi esterni (docs/specs/settings.md, SET-009): solo stato, mai segreti.
-  const integrations = createIntegrations({ database, qbt, glances, yazio: nutrition.sync })
+  const integrations = createIntegrations({ database, qbt, glances, yazio: nutrition.sync, home: home.ha })
   app.get('/api/v1/integrations', async (c) => c.json({ integrations: await integrations.list() }))
   app.post('/api/v1/integrations/:id/check', async (c) => {
     const id = c.req.param('id')
@@ -247,6 +253,9 @@ export function createApp({
 
   // Layout della dashboard (docs/specs/dashboard.md): uno per dispositivo.
   app.route('/api/v1/dashboard', dashboardRoutes({ database }))
+
+  // Modulo Casa (docs/specs/home.md): Home Assistant, senza darne il token ai client.
+  app.route('/api/v1/home', homeRoutes(home))
 
   // Preferenze (docs/specs/settings.md): un documento unico per tutti i dispositivi.
   app.route('/api/v1/preferences', preferencesRoutes({ database }))
@@ -263,6 +272,16 @@ export function createApp({
   app.all('/api/*', (c) => c.json<ApiError>({ error: 'not_found', message: 'Rotta non trovata' }, 404))
 
   app.onError((err, c) => {
+    if (err instanceof HomeNotConfiguredError) {
+      return c.json<ApiError>({ error: 'home_disabled', message: 'Home Assistant non è collegato' }, 503)
+    }
+    if (err instanceof HomeUnavailableError) {
+      console.warn(`Home Assistant: ${err.message}`)
+      return c.json<ApiError>({ error: 'home_unreachable', message: 'Home Assistant non risponde' }, 502)
+    }
+    if (err instanceof HomeTargetError) {
+      return c.json<ApiError>({ error: 'not_found', message: err.message }, 404)
+    }
     if (err instanceof DirectUnreachableError) {
       return c.json<ApiError>({ error: 'direct_unreachable', message: 'Scarica non risponde' }, 503)
     }

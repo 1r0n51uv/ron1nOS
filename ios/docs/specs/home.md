@@ -29,6 +29,36 @@ Accettazione:
 - [ ] Una card in errore mostra il titolo dell'errore e il codice, senza
       bloccare l'altra.
 
+### IOS-028 · Home personalizzabile
+
+Stato: in corso · Richiesta del proprietario il 2026-12-28 · Parità: DASH-007, DASH-010, DASH-013
+
+Prende il posto di IOS-025, tranne la testata.
+
+Accettazione:
+
+- [ ] I widget stanno su 4 colonne in tre forme: quadrato, rettangolo, quadrato
+      grande. Due quadrati si affiancano e non restano buchi.
+- [ ] In modifica si trascinano, si tolgono, cambiano forma e contenuto; fuori,
+      lo stesso menu si apre tenendo premuto.
+- [ ] Il catalogo è diviso per gruppo e non offre quello che c'è già.
+- [ ] La disposizione sta sul server e sul telefono: senza rete la Home si apre
+      come l'ultima volta.
+- [ ] L'app chiede solo i dati dei widget presenti.
+- [ ] Con VoiceOver si sposta e si toglie senza trascinare.
+
+### IOS-029 · Casa
+
+Stato: in corso · Richiesta del proprietario il 2026-12-28 · Parità: HOME-001, HOME-002, repo `ron1n-home`
+
+Accettazione:
+
+- [ ] I widget e la pagina Casa mostrano e comandano quello che c'è sul tablet
+      all'ingresso, tranne Nuvio e il PIN.
+- [ ] Un tocco si vede subito; il dispositivo gira finché non risponde.
+- [ ] Un dispositivo con l'etichetta `conferma` chiede prima di spegnersi.
+- [ ] Senza Home Assistant collegato i widget lo dicono, e il resto funziona.
+
 ### IOS-027 · In corso
 
 Stato: in corso · Richiesta del proprietario il 2026-12-28

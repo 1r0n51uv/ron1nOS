@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Database } from '../db.ts'
 import { DatabaseUnavailableError } from '../db.ts'
 import { check, readJson } from '../nutrition/http.ts'
-import { GRID_COLUMNS, IPHONE_COLUMNS, IPHONE_SIZES, WIDGET_CATALOG } from './catalog.ts'
+import { GRID_COLUMNS, IPHONE_CATALOG, IPHONE_COLUMNS, IPHONE_SIZES, WIDGET_CATALOG } from './catalog.ts'
 import {
   defaultLayout,
   deleteLayout,
@@ -30,6 +30,11 @@ export function dashboardRoutes({ database }: { database: Database }) {
         iphone: { columns: IPHONE_COLUMNS, sizes: IPHONE_SIZES },
       },
       widgets: WIDGET_CATALOG,
+      // Solo nell'app iOS (DASH-013).
+      iphoneWidgets: IPHONE_CATALOG.map(({ instances, ...w }) => ({
+        ...w,
+        multiple: instances !== undefined,
+      })),
     }),
   )
 

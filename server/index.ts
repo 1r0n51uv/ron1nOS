@@ -11,6 +11,7 @@ import { createFilesStore } from './files/store.ts'
 import { createDb, startDatabase } from './db.ts'
 import { createVault, parseKey } from './documents/crypto.ts'
 import { createDirectClient } from './direct/client.ts'
+import { createHomeAssistant } from './home/client.ts'
 import { createDraftService } from './drafts.ts'
 import { createGlancesClient } from './glances.ts'
 import { createExternalSearch } from './nutrition/foodsearch.ts'
@@ -86,6 +87,7 @@ const app = createApp({
     publicUrl: config.files.publicUrl,
   },
   direct: createDirectClient(config.direct),
+  home: { ha: config.home && createHomeAssistant(config.home) },
   documents: { vault: documentsKey ? createVault(documentsKey) : undefined },
 })
 

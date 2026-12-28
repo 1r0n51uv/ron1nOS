@@ -1173,6 +1173,60 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/DocumentsUnavailable" }
+  /home:
+    get:
+      summary: La casa (HOME-001)
+      description: >
+        Home Assistant visto dal server: scene, dispositivi, lettori,
+        PlayStation, meteo, automazioni e consumi. Il token non esce mai.
+      operationId: getHome
+      responses:
+        "200":
+          description: Lo stato della casa.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeState" }
+        "502":
+          {
+            description: "`home_unreachable`: Home Assistant non risponde o rifiuta il token.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "503":
+          {
+            description: "`home_disabled`: manca `HASS_TOKEN`.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /home/actions:
+    post:
+      summary: Un comando per la casa (HOME-002)
+      operationId: homeAction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HomeAction" }
+      responses:
+        "204": { description: Comando mandato. }
+        "400":
+          {
+            description: "Comando non valido.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "404":
+          {
+            description: "Il dispositivo non c'è, o non si può comandare.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "502":
+          {
+            description: "`home_unreachable`.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "503":
+          {
+            description: "`home_disabled`.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
   /dashboard/layouts/{device}:
     parameters:
       - name: device
@@ -4295,6 +4349,129 @@ components:
         content: { type: string }
         size: { type: number }
         modifiedAt: { type: string, format: date-time }
+    HomeState:
+      type: object
+      required: [scenes, devices, players, console, weather, automations, energy]
+      properties:
+        scenes:
+          type: array
+          items:
+            type: object
+            required: [id, name, devices]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              devices: { type: array, items: { type: string }, description: I nomi di quello che cambia. }
+        devices: { type: array, items: { $ref: "#/components/schemas/HomeDevice" } }
+        players:
+          type: array
+          items:
+            type: object
+            required: [id, name, title, subtitle, playing, volume, can]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              title: { type: string }
+              subtitle: { type: [string, "null"] }
+              playing: { type: boolean }
+              volume: { type: [integer, "null"], description: Da 0 a 100. }
+              can:
+                type: object
+                required: [pause, next, previous, volume]
+                properties:
+                  pause: { type: boolean }
+                  next: { type: boolean }
+                  previous: { type: boolean }
+                  volume: { type: boolean }
+        console:
+          type: [object, "null"]
+          required: [name, reachable, on, game, level, progress, trophies]
+          properties:
+            name: { type: string }
+            reachable: { type: boolean }
+            on: { type: boolean }
+            game: { type: [string, "null"] }
+            level: { type: [integer, "null"] }
+            progress: { type: [integer, "null"] }
+            trophies:
+              type: [object, "null"]
+              properties:
+                platinum: { type: integer }
+                gold: { type: integer }
+                silver: { type: integer }
+                bronze: { type: integer }
+        weather:
+          type: [object, "null"]
+          required: [condition, temperature, min, max, hours]
+          properties:
+            condition: { type: string, description: "Di Home Assistant, es. `rainy`." }
+            temperature: { type: [integer, "null"] }
+            min: { type: [integer, "null"] }
+            max: { type: [integer, "null"] }
+            hours:
+              type: array
+              items:
+                type: object
+                required: [at, condition, temperature]
+                properties:
+                  at: { type: string, format: date-time }
+                  condition: { type: string }
+                  temperature: { type: integer }
+        automations:
+          type: array
+          items:
+            type: object
+            required: [id, name, active, reachable, lastRun]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              active: { type: boolean }
+              reachable: { type: boolean }
+              lastRun: { type: [string, "null"], format: date-time }
+        energy:
+          type: [object, "null"]
+          required: [todayKwh, hours]
+          properties:
+            todayKwh: { type: number }
+            hours: { type: array, items: { type: number }, description: I kWh delle ultime 12 ore. }
+    HomeDevice:
+      type: object
+      required: [id, name, room, kind, state, on, reachable, asleep, percent, watts, confirm, light]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        room: { type: [string, "null"] }
+        kind: { type: string, enum: [light, plug, tv, robot] }
+        state: { type: string }
+        on: { type: boolean }
+        reachable: { type: boolean }
+        asleep: { type: boolean, description: Una TV spenta da tanto; non è un guasto. }
+        percent: { type: [integer, "null"], description: Luminosità o carica. }
+        watts: { type: [integer, "null"] }
+        confirm: { type: boolean, description: Prima di spegnerlo si chiede conferma. }
+        light:
+          type: [object, "null"]
+          required: [tints, tint]
+          properties:
+            tints: { type: array, items: { $ref: "#/components/schemas/HomeTint" } }
+            tint: { oneOf: [{ $ref: "#/components/schemas/HomeTint" }, { type: "null" }] }
+    HomeTint: { type: string, enum: [warm, neutral, cool, blue, violet, pink, green] }
+    HomeAction:
+      type: object
+      required: [action, id]
+      description: >
+        `switch` (`on`), `light` (`percent`, `tint`), `robot` (`command`: start,
+        pause, dock), `player` (`command`: play, pause, next, previous, volume con
+        `volume`), `scene`, `automation` (`active`).
+      properties:
+        action: { type: string, enum: [switch, light, robot, player, scene, automation] }
+        id: { type: string }
+        on: { type: boolean }
+        percent: { type: integer, minimum: 1, maximum: 100 }
+        tint: { $ref: "#/components/schemas/HomeTint" }
+        command: { type: string }
+        volume: { type: integer, minimum: 0, maximum: 100 }
+        active: { type: boolean }
     DirectState:
       type: object
       required: [paused, speed, freeBytes, captcha, items, transfers, servers]

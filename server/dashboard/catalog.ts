@@ -174,6 +174,51 @@ export const WIDGET_CATALOG: readonly CatalogEntry[] = [
   { id: 'containers.status', module: 'containers', size: size([4, 4], [6, 4], [10, 6]), variants: [] },
 ]
 
+// Widget che esistono solo nella Home dell'app iOS (DASH-013): niente misure
+// del desktop né componente sul web. Con `instances` se ne mettono più copie,
+// una per dispositivo: l'id è `home.device:light.sala`.
+export type IphoneEntry = {
+  id: string
+  module: ModuleId | null
+  iphone: readonly IphoneSize[]
+  options?: readonly WidgetOption[]
+  instances?: RegExp
+}
+
+const HOME_ENTITY = /^(light|switch|media_player)\.[a-z0-9_]+$/
+
+export const IPHONE_CATALOG: readonly IphoneEntry[] = [
+  { id: 'home.device', module: 'home', iphone: ['small'], instances: HOME_ENTITY },
+  { id: 'home.scenes', module: 'home', iphone: ['medium', 'small'] },
+  { id: 'home.rooms', module: 'home', iphone: ['medium', 'large'] },
+  { id: 'home.active', module: 'home', iphone: ['medium', 'small', 'large'] },
+  { id: 'home.robot', module: 'home', iphone: ['small', 'medium'] },
+  { id: 'home.weather', module: 'home', iphone: ['small', 'medium'] },
+  { id: 'home.energy', module: 'home', iphone: ['small', 'medium'] },
+  { id: 'home.player', module: 'home', iphone: ['medium'] },
+  { id: 'home.console', module: 'home', iphone: ['small', 'medium'] },
+  { id: 'home.automations', module: 'home', iphone: ['medium', 'large'] },
+  { id: 'downloads.link', module: 'downloads', iphone: ['small', 'medium'] },
+  { id: 'downloads.space', module: 'downloads', iphone: ['small'] },
+  { id: 'app.links', module: null, iphone: ['large', 'medium'] },
+  { id: 'app.clock', module: null, iphone: ['small', 'medium'] },
+]
+
+// La voce di un widget dell'iPhone, anche con la sua copia dopo i due punti.
+export function iphoneEntry(id: string): IphoneEntry | undefined {
+  const colon = id.indexOf(':')
+  const base = colon < 0 ? id : id.slice(0, colon)
+  const entry = IPHONE_CATALOG.find((w) => w.id === base)
+  if (entry) {
+    const instance = colon < 0 ? null : id.slice(colon + 1)
+    if (entry.instances ? instance !== null && entry.instances.test(instance) : instance === null)
+      return entry
+    return undefined
+  }
+  const shared = catalogEntry(id)
+  return shared?.iphone && { ...shared, iphone: shared.iphone }
+}
+
 // Il layout predefinito (DASH-008) ha solo i `summary`, come la dashboard di oggi.
 export function isStarter(entry: CatalogEntry) {
   return entry.id.endsWith('.summary')
@@ -201,7 +246,7 @@ export function resolveOptions(entry: CatalogEntry, saved: Record<string, unknow
 }
 
 // Il primo problema delle opzioni salvate per il widget, o null.
-export function optionsError(entry: CatalogEntry, saved: Record<string, unknown>) {
+export function optionsError(entry: Pick<CatalogEntry, 'options'>, saved: Record<string, unknown>) {
   const declared = entry.options ?? []
   for (const [key, value] of Object.entries(saved)) {
     const option = declared.find((o) => o.key === key)

@@ -30,6 +30,8 @@ export type Config = {
   files: { dir?: string; linkSecret?: string; publicUrl?: string }
   // Pagina Scarica dell'hub ron1n (stack pyload): link, archivi e invii FTP (DL-014).
   direct: { url: string }
+  // Home Assistant (HOME-001): attivo solo con il token di un utente non amministratore.
+  home?: { url: string; token: string }
   // Modulo Documenti (DOC-015): chiave AES-256 in base64.
   documentsKey?: string
   // Modulo Allenamento (GYM-014): copia del catalogo delle immagini.
@@ -81,6 +83,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       publicUrl: env.FILES_PUBLIC_URL?.replace(/\/+$/, '') || undefined,
     },
     direct: { url: (env.SCARICA_URL ?? 'http://scarica:8080').replace(/\/+$/, '') },
+    home: env.HASS_TOKEN
+      ? {
+          url: (env.HASS_URL ?? 'http://host.docker.internal:8123').replace(/\/+$/, ''),
+          token: env.HASS_TOKEN,
+        }
+      : undefined,
     documentsKey: env.DOCUMENTS_KEY || undefined,
     workoutCatalog: {
       dir: env.WORKOUT_CATALOG_DIR || 'data/workout-catalog',

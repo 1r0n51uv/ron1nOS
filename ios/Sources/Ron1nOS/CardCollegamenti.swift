@@ -3,42 +3,51 @@
   import SwiftUI
   import UIKit
 
-  /// Gli accessi rapidi (IOS-026): i siti del server in una griglia, sempre in
-  /// fondo alla Home. Un tocco apre Safari, tenendo premuto si copia
-  /// l'indirizzo.
-  struct CardCollegamenti: View {
+  /// Gli accessi rapidi (IOS-026): i siti del server, nel loro widget. Un tocco
+  /// apre Safari, tenendo premuto si copia l'indirizzo.
+  struct GrigliaCollegamenti: View {
+    let quanti: Int
+    let righe: Int
     @EnvironmentObject private var sessione: Sessione
     @Environment(\.openURL) private var apri
 
-    private let colonne = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
+    private var voci: [(Collegamento, URL)] {
+      Collegamento.tutti.prefix(quanti).compactMap { voce in
+        voce.url(da: sessione.autenticazione.indirizzo).map { (voce, $0) }
+      }
+    }
 
     var body: some View {
-      VStack(alignment: .leading, spacing: 14) {
-        IntestazioneCard(titolo: "Accessi rapidi", simbolo: "link", tinta: Modulo.home.colore)
-        LazyVGrid(columns: colonne, spacing: 14) {
-          ForEach(Collegamento.tutti) { collegamento in
-            if let url = collegamento.url(da: sessione.autenticazione.indirizzo) {
-              pulsante(collegamento, url: url)
+      let perRiga = max(1, quanti / righe)
+      VStack(spacing: 4) {
+        ForEach(0..<righe, id: \.self) { riga in
+          HStack(spacing: 4) {
+            ForEach(0..<perRiga, id: \.self) { colonna in
+              let indice = riga * perRiga + colonna
+              if indice < voci.count {
+                pulsante(voci[indice].0, url: voci[indice].1)
+              } else {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+              }
             }
           }
         }
       }
-      .glassPanel()
     }
 
     private func pulsante(_ collegamento: Collegamento, url: URL) -> some View {
       Button {
         apri(url)
       } label: {
-        VStack(spacing: 6) {
-          Tessera(simbolo: collegamento.simbolo, tinta: collegamento.modulo.colore, lato: 44)
+        VStack(spacing: 5) {
+          Tessera(simbolo: collegamento.simbolo, tinta: collegamento.modulo.colore, lato: 40)
           Text(collegamento.nome)
-            .font(.caption)
+            .font(.caption2)
             .foregroundStyle(Stile.testo)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
       }
       .buttonStyle(StilePremuto())

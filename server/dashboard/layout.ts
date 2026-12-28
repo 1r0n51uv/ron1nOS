@@ -11,6 +11,7 @@ import {
   GRID_COLUMNS,
   IPHONE_COLUMNS,
   IPHONE_SIZES,
+  iphoneEntry,
   iphoneSize,
   isStarter,
   optionsError,
@@ -23,7 +24,7 @@ export type Device = (typeof DEVICES)[number]
 const Cell = z.number().int().min(0).max(1000)
 
 export const LayoutItem = z.object({
-  id: z.string().min(1).max(80),
+  id: z.string().min(1).max(160),
   x: Cell,
   y: Cell,
   w: Cell,
@@ -48,25 +49,20 @@ export class InvalidLayoutError extends Error {}
 export function validateLayout(layout: Layout, device: Device = 'desktop') {
   const seen = new Set<string>()
   for (const item of layout.items) {
+    if (device === 'iphone') {
+      validateIphoneItem(item, seen)
+      continue
+    }
     const entry = catalogEntry(item.id)
     if (!entry) throw new InvalidLayoutError(`Widget sconosciuto: ${item.id}`)
     // Un widget per tipo (decisione 1): le copie non sono previste.
     if (seen.has(item.id)) throw new InvalidLayoutError(`Widget ripetuto: ${item.id}`)
     seen.add(item.id)
-    if (device === 'iphone') {
-      if (!entry.iphone) throw new InvalidLayoutError(`Widget non disponibile su iPhone: ${item.id}`)
-      const size = iphoneSize(item.w, item.h)
-      if (!size || !entry.iphone.includes(size)) {
-        throw new InvalidLayoutError(`Misura non ammessa: ${item.id}`)
-      }
-      if (item.x + item.w > IPHONE_COLUMNS) throw new InvalidLayoutError(`Fuori dalla griglia: ${item.id}`)
-    } else {
-      const { min, max } = entry.size
-      if (item.w < min.w || item.w > max.w || item.h < min.h || item.h > max.h) {
-        throw new InvalidLayoutError(`Dimensione fuori dai limiti: ${item.id}`)
-      }
-      if (item.x + item.w > GRID_COLUMNS) throw new InvalidLayoutError(`Fuori dalla griglia: ${item.id}`)
+    const { min, max } = entry.size
+    if (item.w < min.w || item.w > max.w || item.h < min.h || item.h > max.h) {
+      throw new InvalidLayoutError(`Dimensione fuori dai limiti: ${item.id}`)
     }
+    if (item.x + item.w > GRID_COLUMNS) throw new InvalidLayoutError(`Fuori dalla griglia: ${item.id}`)
     if (item.variant && !entry.variants.includes(item.variant)) {
       throw new InvalidLayoutError(`Variante non disponibile: ${item.id}`)
     }
@@ -82,6 +78,27 @@ export function validateLayout(layout: Layout, device: Device = 'desktop') {
     }
   }
   return layout
+}
+
+function validateIphoneItem(item: LayoutItem, seen: Set<string>) {
+  const entry = iphoneEntry(item.id)
+  if (!entry) {
+    throw new InvalidLayoutError(
+      catalogEntry(item.id)
+        ? `Widget non disponibile su iPhone: ${item.id}`
+        : `Widget sconosciuto: ${item.id}`,
+    )
+  }
+  if (seen.has(item.id)) throw new InvalidLayoutError(`Widget ripetuto: ${item.id}`)
+  seen.add(item.id)
+  const size = iphoneSize(item.w, item.h)
+  if (!size || !entry.iphone.includes(size)) throw new InvalidLayoutError(`Misura non ammessa: ${item.id}`)
+  if (item.x + item.w > IPHONE_COLUMNS) throw new InvalidLayoutError(`Fuori dalla griglia: ${item.id}`)
+  if (item.variant && !catalogEntry(item.id)?.variants.includes(item.variant)) {
+    throw new InvalidLayoutError(`Variante non disponibile: ${item.id}`)
+  }
+  const problem = item.options && optionsError(entry, item.options)
+  if (problem) throw new InvalidLayoutError(`Opzioni non valide: ${item.id}, ${problem}`)
 }
 
 function overlaps(a: LayoutItem, b: LayoutItem) {
@@ -110,13 +127,16 @@ export function defaultLayout(device: Device): Layout {
   return { header: 'full', items }
 }
 
-// Il predefinito dell'iPhone (DASH-010): i due piccoli stanno affiancati.
+// Il predefinito dell'iPhone (DASH-010, DASH-013): la Home dell'app com'era
+// prima di poterla cambiare, con la casa. I piccoli stanno affiancati.
 const IPHONE_DEFAULT: readonly { id: string; size: IphoneSize }[] = [
-  { id: 'nutrition.summary', size: 'large' },
-  { id: 'workout.summary', size: 'medium' },
-  { id: 'server.metric', size: 'small' },
+  { id: 'nutrition.next-meal', size: 'medium' },
+  { id: 'home.weather', size: 'small' },
+  { id: 'home.active', size: 'small' },
+  { id: 'home.scenes', size: 'medium' },
+  { id: 'server.summary', size: 'small' },
   { id: 'downloads.speed', size: 'small' },
-  { id: 'documents.summary', size: 'medium' },
+  { id: 'app.links', size: 'large' },
 ]
 
 // Dispone i widget in ordine sulla griglia di 4 colonne, riga per riga,
@@ -151,7 +171,7 @@ export function migrateIphone(layout: Layout): Layout {
   } catch {
     const ordered = [...layout.items].sort((a, b) => a.y - b.y || a.x - b.x)
     const widgets = ordered.flatMap((item) => {
-      const allowed = catalogEntry(item.id)?.iphone
+      const allowed = iphoneEntry(item.id)?.iphone
       if (!allowed) return []
       const size: IphoneSize = allowed.includes('medium') ? 'medium' : allowed[0]
       return [{ id: item.id, size, variant: item.variant, options: item.options }]

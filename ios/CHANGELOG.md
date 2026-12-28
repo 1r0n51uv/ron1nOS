@@ -11,6 +11,12 @@ cambia per chi usa l'app. Dal 22 dicembre 2026 l'app sta nella repo di ron1nOS: 
 del web e salta. Se il numero non torna, SideStore mostra i titoli
 dei commit.
 
+## 0.1.232 · 2026-12-28
+
+- La Home si personalizza: 21 widget quadrati, rettangolari o grandi, da aggiungere, spostare, cambiare e togliere. Si comincia dal pulsante in alto a destra o tenendo premuto un widget; la disposizione resta salvata sul server
+- La casa, come sul tablet all'ingresso: luci con luminosità e colore, prese, TV, scene, stanze, robot, meteo, consumi, cosa suona, PlayStation e automazioni, nei widget e nella pagina Casa
+- Widget nuovi anche per calorie, integratori, una sola risorsa del server, spazio libero, ora e "Incolla e scarica"
+
 ## 0.1.231 · 2026-12-28
 
 - Home: la card "In corso" mostra insieme torrent, download da link, estrazioni e invii FTP, con percentuale, velocità e tempo; c'è solo se qualcosa è attivo
