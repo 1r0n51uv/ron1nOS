@@ -59,7 +59,43 @@ import Testing
     #expect(!VoceFile(name: "x.txt", path: "/x.txt", kind: .folder).modificabile)
   }
 
+  @Test(arguments: [
+    ("a.zip", true), ("a.7z", true), ("a.7z.001", true), ("a.7z.002", false), ("a.RAR", true),
+    ("a.part1.rar", true), ("a.part01.rar", true), ("a.part2.rar", false), ("a.part10.rar", false),
+    ("a.tar.gz", true), ("a.tgz", true), ("a.mkv", false), (".zip", false),
+  ])
+  func gliArchiviCheSiEstraggono(nome: String, atteso: Bool) {
+    #expect(VoceFile(name: nome, path: "/\(nome)", kind: .file).estraibile == atteso)
+    #expect(!VoceFile(name: nome, path: "/\(nome)", kind: .folder).estraibile)
+  }
+
+  @Test func laSelezione() {
+    let voci = ["a", "b", "c"].map { VoceFile(name: $0, path: "/\($0)", kind: .file) }
+    var selezione = SelezioneFile()
+    #expect(selezione.titolo == "Scegli")
+    selezione.alterna(voci[2])
+    selezione.alterna(voci[0])
+    #expect(selezione.scelte(in: voci).map(\.name) == ["a", "c"])
+    #expect(selezione.titolo == "2 scelti")
+    selezione.tieni([voci[0], voci[1]])
+    #expect(selezione.percorsi == ["/a"])
+    selezione.alterna(tutte: voci)
+    #expect(selezione.percorsi.count == 3)
+    selezione.alterna(tutte: voci)
+    #expect(selezione.vuota)
+  }
+
   // MARK: - richieste
+
+  @Test func creaUnFile() async throws {
+    let transport = TransportFinto(
+      .risposta(201, #"{"name":"n.txt","path":"/x/n.txt","kind":"file","size":0,"modifiedAt":""}"#))
+    #expect(try await client(transport).creaFile("n.txt", in: "/x").path == "/x/n.txt")
+    #expect(transport.richiesta?.httpMethod == "POST")
+    #expect(transport.richiesta?.url?.path == "/api/v1/downloads/files")
+    let corpo = try JSONDecoder().decode([String: String].self, from: transport.richiesta?.httpBody ?? Data())
+    #expect(corpo == ["path": "/x", "name": "n.txt"])
+  }
 
   @Test func elencoChiedeLaCartella() async throws {
     let transport = TransportFinto(.risposta(200, elencoJSON))

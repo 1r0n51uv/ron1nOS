@@ -5,6 +5,10 @@ in alto. Ogni PR aggiunge la sua riga in cima, sotto il giorno del merge.
 Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 `sha-<commit>`.
 
+## 2026-12-28
+
+- API per l'app iOS: link, estrazione degli archivi e invii FTP (`/downloads/direct`, DL-014) e creazione di un file (`POST /downloads/files`, DL-012)
+
 ## 2026-12-23
 
 - Revisione dell'architettura del 10 novembre in `docs/revisione-architettura.md`, con il piano in `docs/piano-revisione.md`

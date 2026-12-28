@@ -3,7 +3,7 @@ import Foundation
 /// Le aree dell'app (IOS-043): ognuna ha la sua tinta e il suo simbolo, gli
 /// stessi nella barra in basso, nelle intestazioni e nelle tessere.
 public enum Modulo: String, CaseIterable, Sendable {
-  case home, nutrizione, server, torrent, impostazioni
+  case home, nutrizione, server, torrent, file, impostazioni
 
   /// La tinta del modulo. La Home non ne ha una sua: usa il rosso del marchio.
   public var tinta: ColoreRGB {
@@ -12,6 +12,7 @@ public enum Modulo: String, CaseIterable, Sendable {
     case .nutrizione: Palette.nutrizione
     case .server: Palette.server
     case .torrent: Palette.torrent
+    case .file: Palette.file
     case .impostazioni: Palette.impostazioni
     }
   }
@@ -23,6 +24,7 @@ public enum Modulo: String, CaseIterable, Sendable {
     case .nutrizione: "fork.knife"
     case .server: "cpu.fill"
     case .torrent: "arrow.down.circle.fill"
+    case .file: "folder.fill"
     case .impostazioni: "gearshape.fill"
     }
   }

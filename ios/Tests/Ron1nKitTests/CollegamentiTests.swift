@@ -11,6 +11,15 @@ import Testing
     #expect(!url.contains(nil))
   }
 
+  @Test func ciSonoTuttiISitiDiCaddy() {
+    // I nomi in `infra/proxy/Caddyfile` dell'hub ron1n: un sito nuovo va anche qui.
+    let caddy: Set = [
+      "home", "status", "torrent", "scarica", "pyload", "glances", "casa", "containers", "ios", "hermes",
+      "dojo", "voicebox", "vault",
+    ]
+    #expect(Set(Collegamento.tutti.map(\.sottodominio)) == caddy)
+  }
+
   @Test func unSitoCompareUnaVoltaSola() {
     #expect(Set(Collegamento.tutti.map(\.id)).count == Collegamento.tutti.count)
     #expect(Set(Collegamento.tutti.map(\.nome)).count == Collegamento.tutti.count)

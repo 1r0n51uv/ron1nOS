@@ -22,6 +22,8 @@ public enum APIError: Error, Equatable, Sendable {
   case login(conSessione: Bool)
   /// Il server ha risposto con un codice HTTP di errore.
   case stato(Int)
+  /// Il server ha detto di no e spiega perché: il testo si mostra così com'è.
+  case rifiutata(String)
   /// Ha risposto, ma non con quello che l'app si aspetta.
   case rispostaInattesa(codice: Int?)
 
@@ -75,6 +77,7 @@ public enum APIError: Error, Equatable, Sendable {
     case .login(conSessione: false): "Manca l'accesso a ron1nOS"
     case .login(conSessione: true): "Sessione ron1nOS scaduta"
     case .stato(let codice): "Errore del server · \(codice)"
+    case .rifiutata(let motivo): motivo
     case .rispostaInattesa: "Risposta inattesa"
     }
   }
@@ -100,6 +103,8 @@ public enum APIError: Error, Equatable, Sendable {
       "La sessione è scaduta o è stata chiusa. Entra di nuovo in Altro › Impostazioni › Accesso."
     case .stato:
       "Il backend ron1nOS ha un problema: guarda i suoi log sul server."
+    case .rifiutata:
+      "Controlla i dati e riprova."
     case .rispostaInattesa:
       "All'indirizzo risponde qualcosa che non è il backend ron1nOS."
     }
@@ -116,7 +121,7 @@ public enum APIError: Error, Equatable, Sendable {
     case .stato(let codice): return "HTTP \(codice)"
     case .accesso: return "HTTP 302 · Cloudflare Access"
     case .login: return "HTTP 401 · ron1nOS"
-    case .nonRaggiungibile(nil), .rispostaInattesa(nil): return nil
+    case .nonRaggiungibile(nil), .rispostaInattesa(nil), .rifiutata: return nil
     }
   }
 }

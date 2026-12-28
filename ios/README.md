@@ -28,7 +28,8 @@ Fino al 22 dicembre 2026 stava nel repo `ron1nos-ios`: i numeri di PR e issue ne
 
 - **Home**: il prossimo pasto da spuntare, server, torrent e accessi rapidi ai siti di casa.
 - **Nutrizione**: piano settimanale, ricette con categorie e procedimento, lista della spesa.
-- **Torrent**: aggiunta guidata, gestione, notifiche e file manager dei download, con link diretti a scadenza.
+- **Torrent**: aggiunta guidata, gestione, notifiche.
+- **File**: i file dei download (crea, sposta, rinomina, elimina, link diretti a scadenza), download da link, estrazione degli archivi e invii FTP.
 - **Accesso** con codice a 4 cifre e Face ID.
 
 ## Sviluppo

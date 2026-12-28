@@ -57,6 +57,59 @@ public struct VoceFile: Decodable, Equatable, Identifiable, Sendable {
   }
 }
 
+extension VoceFile {
+  /// Un archivio che il server sa estrarre (INFRA-014). Di quelli divisi conta
+  /// solo la prima parte.
+  public var estraibile: Bool {
+    guard !eCartella else { return false }
+    let nome = name.lowercased()
+    if let parte = nome.range(of: #"\.part\d+\.rar$"#, options: .regularExpression) {
+      return nome[parte].range(of: #"^\.part0*1\.rar$"#, options: .regularExpression) != nil
+    }
+    return nome.range(
+      of: #".\.(rar|(7z|zip)(\.001)?|tar(\.(gz|bz2|xz|zst))?|tgz|tbz2?|txz|tzst)$"#,
+      options: .regularExpression) != nil
+  }
+}
+
+/// Le voci scelte nel file manager, per spostarle o eliminarle insieme.
+public struct SelezioneFile: Equatable, Sendable {
+  public private(set) var percorsi: Set<String> = []
+
+  public init() {}
+
+  public var vuota: Bool { percorsi.isEmpty }
+
+  public func contiene(_ voce: VoceFile) -> Bool { percorsi.contains(voce.path) }
+
+  public mutating func alterna(_ voce: VoceFile) {
+    if percorsi.remove(voce.path) == nil { percorsi.insert(voce.path) }
+  }
+
+  /// Sceglie tutto, o niente se era già tutto scelto.
+  public mutating func alterna(tutte voci: [VoceFile]) {
+    let tutte = Set(voci.map(\.path))
+    percorsi = percorsi == tutte ? [] : tutte
+  }
+
+  /// Dopo un aggiornamento restano solo le voci che ci sono ancora.
+  public mutating func tieni(_ voci: [VoceFile]) { percorsi.formIntersection(voci.map(\.path)) }
+
+  public mutating func svuota() { percorsi = [] }
+
+  /// Le voci scelte, nell'ordine dell'elenco.
+  public func scelte(in voci: [VoceFile]) -> [VoceFile] { voci.filter(contiene) }
+
+  /// "3 scelti", "1 scelto", "Scegli".
+  public var titolo: String {
+    switch percorsi.count {
+    case 0: "Scegli"
+    case 1: "1 scelto"
+    case let n: "\(n) scelti"
+    }
+  }
+}
+
 /// Il contenuto di una cartella, da `GET /downloads/files`.
 public struct ElencoFile: Decodable, Equatable, Sendable {
   public static let massimoTesto = 1024 * 1024
@@ -162,6 +215,12 @@ extension APIClient {
   public func salva(testo: String, in path: String) async throws(APIError) {
     _ = try await dati(
       "downloads/files/content", metodo: "PUT", corpo: json(["path": path, "content": testo]))
+  }
+
+  /// `POST /downloads/files`: un file nuovo e vuoto; 409 se c'è già.
+  @discardableResult
+  public func creaFile(_ nome: String, in cartella: String) async throws(APIError) -> VoceFile {
+    try await invia("POST", "downloads/files", corpo: ["path": cartella, "name": nome])
   }
 
   /// `POST /downloads/files/folders`.

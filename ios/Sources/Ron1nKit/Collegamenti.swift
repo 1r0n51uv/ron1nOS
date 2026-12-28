@@ -20,10 +20,16 @@ public struct Collegamento: Equatable, Identifiable, Sendable {
     Collegamento(nome: "Vault", simbolo: "key.fill", sottodominio: "vault", modulo: .impostazioni),
     Collegamento(
       nome: "Torrent", simbolo: "arrow.down.circle.fill", sottodominio: "torrent", modulo: .torrent),
+    Collegamento(nome: "Scarica", simbolo: "link.circle.fill", sottodominio: "scarica", modulo: .file),
+    Collegamento(nome: "Casa", simbolo: "house.fill", sottodominio: "casa", modulo: .server),
     Collegamento(nome: "Stato", simbolo: "waveform.path.ecg", sottodominio: "status", modulo: .server),
     Collegamento(nome: "Risorse", simbolo: "cpu.fill", sottodominio: "glances", modulo: .server),
     Collegamento(
+      nome: "Container", simbolo: "shippingbox.fill", sottodominio: "containers", modulo: .server),
+    Collegamento(nome: "pyLoad", simbolo: "tray.and.arrow.down.fill", sottodominio: "pyload", modulo: .file),
+    Collegamento(
       nome: "Hermes", simbolo: "slider.horizontal.3", sottodominio: "hermes", modulo: .nutrizione),
+    Collegamento(nome: "Voicebox", simbolo: "waveform", sottodominio: "voicebox", modulo: .nutrizione),
     Collegamento(nome: "App iOS", simbolo: "iphone", sottodominio: "ios", modulo: .impostazioni),
   ]
 

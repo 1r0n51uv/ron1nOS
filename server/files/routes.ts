@@ -50,6 +50,11 @@ export function filesRoutes({ store, links, publicUrl }: Deps) {
 
   routes.get('/', async (c) => c.json(await store.list(c.req.query('path') ?? '/')))
 
+  routes.post('/', async (c) => {
+    const b = await body(c)
+    return c.json(await store.info(await store.create(b.path, b.name, b.content)), 201)
+  })
+
   routes.get('/content', async (c) => c.json(await store.readText(c.req.query('path'))))
 
   routes.put('/content', async (c) => {

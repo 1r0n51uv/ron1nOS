@@ -10,6 +10,7 @@ import { createLinks } from './files/links.ts'
 import { createFilesStore } from './files/store.ts'
 import { createDb, startDatabase } from './db.ts'
 import { createVault, parseKey } from './documents/crypto.ts'
+import { createDirectClient } from './direct/client.ts'
 import { createDraftService } from './drafts.ts'
 import { createGlancesClient } from './glances.ts'
 import { createExternalSearch } from './nutrition/foodsearch.ts'
@@ -84,6 +85,7 @@ const app = createApp({
     links: createLinks(config.files.linkSecret),
     publicUrl: config.files.publicUrl,
   },
+  direct: createDirectClient(config.direct),
   documents: { vault: documentsKey ? createVault(documentsKey) : undefined },
 })
 

@@ -28,6 +28,8 @@ export type Config = {
   // (`FILES_DIR`) e il segreto dei link firmati (DL-013); senza segreto i link
   // valgono fino al riavvio. `FILES_PUBLIC_URL` è l'indirizzo pubblico dei link.
   files: { dir?: string; linkSecret?: string; publicUrl?: string }
+  // Pagina Scarica dell'hub ron1n (stack pyload): link, archivi e invii FTP (DL-014).
+  direct: { url: string }
   // Modulo Documenti (DOC-015): chiave AES-256 in base64.
   documentsKey?: string
   // Modulo Allenamento (GYM-014): copia del catalogo delle immagini.
@@ -78,6 +80,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       linkSecret: env.FILES_LINK_SECRET || undefined,
       publicUrl: env.FILES_PUBLIC_URL?.replace(/\/+$/, '') || undefined,
     },
+    direct: { url: (env.SCARICA_URL ?? 'http://scarica:8080').replace(/\/+$/, '') },
     documentsKey: env.DOCUMENTS_KEY || undefined,
     workoutCatalog: {
       dir: env.WORKOUT_CATALOG_DIR || 'data/workout-catalog',

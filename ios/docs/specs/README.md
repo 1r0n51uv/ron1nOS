@@ -25,6 +25,7 @@ sono tornati con pagine nuove.
 | Home         | [home.md](home.md)                 | `IOS-020`…`029` | `mod:home`         |
 | Nutrizione   | [nutrizione.md](nutrizione.md)     | `IOS-030`…`039` | `mod:nutrizione`   |
 | Torrent      | [torrent.md](torrent.md)           | `IOS-070`…`079` | `mod:torrent`      |
+| File         | [file.md](file.md)                 | `IOS-048`, `IOS-049` | `mod:file`      |
 | Impostazioni | [impostazioni.md](impostazioni.md) | `IOS-090`…`099` | `mod:impostazioni` |
 
 Un solo prefisso, `IOS`, con un blocco di numeri per modulo. Gli ID non si

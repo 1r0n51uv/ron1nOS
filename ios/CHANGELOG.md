@@ -11,6 +11,14 @@ cambia per chi usa l'app. Dal 22 dicembre 2026 l'app sta nella repo di ron1nOS: 
 del web e salta. Se il numero non torna, SideStore mostra i titoli
 dei commit.
 
+## 0.1.230 · 2026-12-28
+
+- Nuova scheda File, al posto del pulsante dentro Torrent: crei cartelle e file, e con "Scegli" sposti o elimini più elementi insieme
+- File › Scarica da un link: incolli un link e lo scarica il server, con percentuale, velocità ed errori
+- Gli archivi si estraggono con un tocco, con la percentuale; se serve la password la chiede
+- "Invia via FTP" manda un file o una cartella a un server salvato o nuovo
+- Home › Accessi rapidi: ci sono tutti i siti, con Scarica, Casa, Container, pyLoad e Voicebox
+
 ## 0.1.227 · 2026-12-22
 
 - Se la chiave di Cloudflare salvata nell'app non vale più, l'app lo dice e manda a cambiarla: prima sembrava un problema del codice di ron1nOS

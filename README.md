@@ -59,7 +59,7 @@ ron1nOS è la dashboard dell'homelab [ron1n](https://github.com/1r0n51uv/ron1n).
 
 - **Server**: CPU, RAM, disco, temperatura, rete e i container che consumano di più, da Glances.
 - **Download**: i torrent di qBittorrent, con una procedura guidata per aggiungerne uno e scegliere i file.
-- **File** (dall'API, usati dall'app iOS): file manager dei download e link diretti a scadenza.
+- **File** (dall'API, usati dall'app iOS): file manager dei download, link diretti a scadenza, download da link, estrazione degli archivi e invii FTP (con lo stack `pyload` dell'hub).
 
 ### Accesso
 

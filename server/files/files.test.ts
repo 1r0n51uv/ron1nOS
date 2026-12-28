@@ -103,6 +103,24 @@ describe('cartelle, rinomina, sposta, elimina', () => {
     expect((await app.request(url('/folders'), json('POST', { path: '/', name: 'a/b' }))).status).toBe(400)
   })
 
+  it('crea un file, vuoto o con un testo, senza sostituirne uno', async () => {
+    const app = appFor()
+    const vuoto = await app.request(url(''), json('POST', { path: '/', name: 'nota.txt' }))
+    expect(vuoto.status).toBe(201)
+    expect(await lei(vuoto)).toMatchObject({ path: '/nota.txt', kind: 'file', size: 0 })
+    await app.request(url(''), json('POST', { path: '/Film', name: 'b.txt', content: 'due' }))
+    expect(await readFile(join(dir, 'Film', 'b.txt'), 'utf8')).toBe('due')
+    expect((await app.request(url(''), json('POST', { path: '/Film', name: 'a.txt' }))).status).toBe(409)
+    expect(await readFile(join(dir, 'Film', 'a.txt'), 'utf8')).toBe('ciao')
+    for (const body of [
+      { path: '/', name: '../x' },
+      { path: '/fuga', name: 'x' },
+      { path: '/', name: 'x', content: 3 },
+    ]) {
+      expect((await app.request(url(''), json('POST', body))).status).toBe(400)
+    }
+  })
+
   it('rinomina e sposta', async () => {
     const app = appFor()
     const r = await app.request(url('/move'), json('POST', { path: '/Film/a.txt', name: 'z.txt' }))
