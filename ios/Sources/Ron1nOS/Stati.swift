@@ -8,6 +8,7 @@
   struct Scheletro: View {
     var righe = 3
     @State private var fase = false
+    @State private var animazione: Animation?
     @Environment(\.accessibilityReduceMotion) private var ridotto
 
     var body: some View {
@@ -41,12 +42,14 @@
           .allowsHitTesting(false)
         }
       }
+      .animation(animazione, value: fase)
       .onAppear {
-        let animazione =
+        animazione =
           ridotto
           ? Animation.easeInOut(duration: 0.9).repeatForever(autoreverses: true)
           : Animation.linear(duration: 1.3).repeatForever(autoreverses: false)
-        withAnimation(animazione) { fase = true }
+        // Solo le righe grigie: vedi `SfondoConAlone`.
+        fase = true
       }
       .accessibilityLabel("Caricamento")
     }

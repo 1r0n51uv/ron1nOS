@@ -17,6 +17,8 @@
       let nuovo = await Carico.da { try await client.statoScarica() }
       // Un aggiornamento fallito dopo il primo non cancella i dati.
       if case .fallito = nuovo, stato.valore != nil { return }
+      // Uguale a prima: niente da ridisegnare.
+      guard nuovo != stato else { return }
       withAnimation(Stile.molla) { stato = nuovo }
     }
 

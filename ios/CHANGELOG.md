@@ -11,6 +11,11 @@ cambia per chi usa l'app. Dal 22 dicembre 2026 l'app sta nella repo di ron1nOS: 
 del web e salta. Se il numero non torna, SideStore mostra i titoli
 dei commit.
 
+## 0.1.231 · 2026-12-28
+
+- Home: la card "In corso" mostra insieme torrent, download da link, estrazioni e invii FTP, con percentuale, velocità e tempo; c'è solo se qualcosa è attivo
+- "Invia via FTP": la pagina non scorre più da sola
+
 ## 0.1.230 · 2026-12-28
 
 - Nuova scheda File, al posto del pulsante dentro Torrent: crei cartelle e file, e con "Scegli" sposti o elimini più elementi insieme

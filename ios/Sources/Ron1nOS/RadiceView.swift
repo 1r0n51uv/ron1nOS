@@ -36,6 +36,7 @@
       .tint(sessione.scheda.modulo.colore)
       .overlay(alignment: .bottom) {
         BarraSchede(scheda: $sessione.scheda) { voce in
+          if voce == .file { sessione.apriScarica = false }
           withAnimation(Stile.molla) { radici[voce, default: 0] += 1 }
         }
         .padding(.bottom, 2)
@@ -72,7 +73,7 @@
 
     private func scheda<Pagina: View>(_ scheda: Scheda, @ViewBuilder pagina: () -> Pagina) -> some View {
       NavigationStack { pagina() }
-        .id(radici[scheda, default: 0])
+        .id(radici[scheda, default: 0] + (scheda == .file ? sessione.radiceFile : 0))
         // Lo spazio della barra fluttuante lo lascia ogni pagina, con
         // `paginaScheda()`.
         .environment(\.modulo, scheda.modulo)

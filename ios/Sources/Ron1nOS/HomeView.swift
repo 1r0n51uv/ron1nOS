@@ -3,13 +3,14 @@
   import SwiftUI
 
   /// La Home (IOS-043): la testata, il pasto di adesso con la spunta, poi
-  /// Server e Download affiancati, i torrent attivi se scarica qualcosa e in
-  /// fondo gli accessi rapidi ai siti del server.
+  /// Server e Download affiancati, quello che è in corso se si muove qualcosa e
+  /// in fondo gli accessi rapidi ai siti del server.
   /// Si aggiorna ogni 5 secondi e con il gesto di tirare giù.
   struct HomeView: View {
     @EnvironmentObject private var sessione: Sessione
     @State private var server = Carico<StatoServer>.inCorso
     @State private var download = Carico<Download>.inCorso
+    @State private var scarica: StatoScarica?
     @State private var giornoNutrizione = Carico<GiornoDieta>.inCorso
     @State private var aggiornando = false
     /// Il pasto che il server sta confermando: la sua spunta gira.
@@ -41,13 +42,10 @@
             }
             .fixedSize(horizontal: false, vertical: true)
             .comparsa(2)
-            if let attivi = download.valore, !attivi.inVista.isEmpty {
-              Button {
-                sessione.scheda = .torrent
-              } label: {
-                CardInDownload(download: attivi)
+            if !attivita.isEmpty {
+              CardAttivita(attivita: attivita) { voce in
+                if voce.genere == .torrent { sessione.scheda = .torrent } else { sessione.mostraScarica() }
               }
-              .buttonStyle(StilePremuto())
               .transition(.opacity.combined(with: .move(edge: .top)))
               .comparsa(3)
             }
@@ -59,7 +57,7 @@
         .padding(.horizontal, Stile.margine)
         .padding(.top, 4)
         .padding(.bottom, 24)
-        .animation(Stile.molla, value: download.valore?.inVista.isEmpty)
+        .animation(Stile.molla, value: attivita.map(\.id))
       }
       .paginaScheda()
       .navigationBarTitleDisplayMode(.inline)
@@ -67,6 +65,9 @@
       .aggiornaOgni(5) { await carica() }
       .refreshable { await carica() }
     }
+
+    /// Torrent, link, estrazioni e invii FTP che si muovono adesso.
+    private var attivita: [Attivita] { Attivita.inCorso(torrent: download.valore, scarica: scarica) }
 
     private var testata: some View {
       VStack(alignment: .leading, spacing: 2) {
@@ -163,10 +164,14 @@
       async let nuovoServer = Carico.da { try await client.statoServer() }
       async let nuoviDownload = Carico.da { try await client.download() }
       async let nuovoGiorno = Carico.da { try await client.dieta() }
+      // Senza lo stack pyload la Home resta com'è: niente errore, niente card.
+      async let nuovoScarica = try? await client.statoScarica()
       let (letti, scaricati, giorno) = await (nuovoServer, nuoviDownload, nuovoGiorno)
+      let statoScarica = await nuovoScarica
       withAnimation(Stile.molla) {
         server = letti
         download = scaricati
+        scarica = statoScarica
         giornoNutrizione = giorno
       }
       if let valore = scaricati.valore { sessione.letti(valore) }

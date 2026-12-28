@@ -33,6 +33,10 @@
     @Published private(set) var versione = 0
     /// La pagina aperta nella barra.
     @Published var scheda = Scheda.home
+    /// La pagina Scarica è aperta sopra la scheda File (IOS-049).
+    @Published var apriScarica = false
+    /// Cresce per far ripartire da capo la pila della scheda File.
+    @Published private(set) var radiceFile = 0
     /// Da dove parte il wizard Aggiungi, se è aperto (IOS-071).
     @Published var torrentInArrivo: TorrentInArrivo?
     /// Il toast in basso e cosa fa il suo pulsante.
@@ -63,6 +67,19 @@
       } else if url.pathExtension.lowercased() == "torrent", let torrent = TorrentInArrivo.leggi(url) {
         scheda = .torrent
         torrentInArrivo = torrent
+      }
+    }
+
+    /// Dalla Home alla pagina Scarica, anche se in File era aperta una
+    /// sottocartella.
+    func mostraScarica() {
+      apriScarica = false
+      radiceFile += 1
+      scheda = .file
+      Task {
+        // La pila nuova deve esserci prima di aprirci sopra una pagina.
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        apriScarica = true
       }
     }
 

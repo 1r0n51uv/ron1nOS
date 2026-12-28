@@ -27,7 +27,6 @@
     @State private var selezione = SelezioneFile()
     @State private var eliminaScelti = false
     @State private var daInviare: DaInviare?
-    @State private var apriScarica = false
     @StateObject private var modello = ScaricaModello()
 
     private var inRadice: Bool { cartella == PercorsoFile.radice }
@@ -79,7 +78,9 @@
       .paginaScheda()
       .navigationTitle(inRadice ? "File" : PercorsoFile.nome(cartella))
       .navigationBarTitleDisplayMode(inRadice ? .large : .inline)
-      .navigationDestination(isPresented: $apriScarica) { ScaricaView() }
+      .navigationDestination(isPresented: inRadice ? $sessione.apriScarica : .constant(false)) {
+        ScaricaView()
+      }
       .azioniInAlto { azioniPagina }
       .animation(Stile.molla, value: selezionando)
       .sensoryFeedback(.success, trigger: scarico.riuscite)
@@ -205,7 +206,7 @@
       let stato = modello.stato.valore
       let riepilogo = stato?.riepilogo ?? ""
       return Button {
-        apriScarica = true
+        sessione.apriScarica = true
       } label: {
         HStack(spacing: 12) {
           Tessera(simbolo: "link", tinta: tinta, lato: 40)
@@ -375,7 +376,7 @@
     /// chiede la pagina Scarica.
     private func estrai(_ voce: VoceFile) {
       if estrazione(voce)?.needsPassword == true {
-        apriScarica = true
+        sessione.apriScarica = true
         return
       }
       Task {
