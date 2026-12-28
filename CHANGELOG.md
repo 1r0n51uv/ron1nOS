@@ -7,7 +7,7 @@ Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 
 ## 2026-12-28
 
-- API per l'app iOS: link, estrazione degli archivi e invii FTP (`/downloads/direct`, DL-014) e creazione di un file (`POST /downloads/files`, DL-012)
+- API per l'app iOS: link, estrazione degli archivi e invii FTP (`/downloads/direct`, DL-014) e creazione di un file (`POST /downloads/files`, DL-012) ([#258](https://github.com/1r0n51uv/ron1nOS/pull/258))
 
 ## 2026-12-23
 
