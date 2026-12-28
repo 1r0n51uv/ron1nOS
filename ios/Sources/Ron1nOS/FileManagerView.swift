@@ -2,10 +2,12 @@
   import Ron1nKit
   import SwiftUI
 
-  /// Il file manager (IOS-048, DL-012): una cartella dei download del server
-  /// con le sue cartelle e i suoi file. Un tocco su una cartella la apre; su un
-  /// file apre le azioni: scarica, link diretto, modifica, rinomina, sposta,
-  /// elimina. Le stesse azioni stanno nel menu tenuto premuto.
+  /// La scheda File (IOS-048, IOS-049, DL-012): una cartella dei download del
+  /// server con le sue cartelle e i suoi file. Un tocco su una cartella la
+  /// apre; su un file apre le azioni: scarica, link diretto, modifica, estrai,
+  /// invia via FTP, rinomina, sposta, elimina. Le stesse azioni stanno nel menu
+  /// tenuto premuto; `Scegli` sposta o elimina più voci insieme. Dalla prima
+  /// cartella si arriva a Scarica, con i link e gli invii.
   struct FileManagerView: View {
     var cartella = PercorsoFile.radice
     @EnvironmentObject private var sessione: Sessione
@@ -16,17 +18,26 @@
     @State private var nuovaCartella = false
     @State private var nome = ""
     @State private var daRinominare: VoceFile?
-    @State private var daSpostare: VoceFile?
+    @State private var daSpostare: DaSpostare?
     @State private var daEliminare: VoceFile?
     @State private var daModificare: VoceFile?
     @State private var inCorso = false
+    @State private var nuovoFile = false
+    @State private var selezionando = false
+    @State private var selezione = SelezioneFile()
+    @State private var eliminaScelti = false
+    @State private var daInviare: DaInviare?
+    @State private var apriScarica = false
+    @StateObject private var modello = ScaricaModello()
 
-    private var tinta: Color { Modulo.torrent.colore }
+    private var inRadice: Bool { cartella == PercorsoFile.radice }
+    private var voci: [VoceFile] { stato.valore?.entries ?? [] }
+    private var tinta: Color { Modulo.file.colore }
 
     var body: some View {
       ScrollView {
         VStack(alignment: .leading, spacing: Stile.traCard) {
-          briciole
+          if inRadice { cardScarica.comparsa(0) } else { briciole }
           switch stato {
           case .inCorso:
             Scheletro(righe: 6).glassPanel().transition(.blurReplace)
@@ -66,20 +77,21 @@
         .padding(.bottom, 24)
       }
       .paginaScheda()
-      .navigationTitle(PercorsoFile.nome(cartella))
-      .navigationBarTitleDisplayMode(.inline)
-      .azioniInAlto {
-        if stato.valore != nil {
-          AzioneBarra(titolo: "Nuova cartella", simbolo: "folder.badge.plus", principale: true) {
-            nome = ""
-            nuovaCartella = true
-          }
-        }
-      }
+      .navigationTitle(inRadice ? "File" : PercorsoFile.nome(cartella))
+      .navigationBarTitleDisplayMode(inRadice ? .large : .inline)
+      .navigationDestination(isPresented: $apriScarica) { ScaricaView() }
+      .azioniInAlto { azioniPagina }
+      .animation(Stile.molla, value: selezionando)
       .sensoryFeedback(.success, trigger: scarico.riuscite)
       .refreshable { await carica() }
       .task(id: sessione.versione) { await carica() }
       .aggiornaOgni(15) { await carica() }
+      .task(id: sessione.versione) { await modello.carica(sessione) }
+      .aggiornaOgni(3) { if inRadice { await modello.carica(sessione) } }
+      // Finita un'estrazione o un download, la cartella nuova si vede subito.
+      .onChange(of: modello.stato.valore?.inCorso) { prima, dopo in
+        if inRadice, let prima, let dopo, dopo < prima { Task { await carica() } }
+      }
       .confirmationDialog(scelta?.name ?? "", isPresented: $azioni, titleVisibility: .visible) {
         if let voce = scelta { menuAzioni(voce, nelFoglio: true) }
       }
@@ -87,6 +99,27 @@
         TextField("Nome", text: $nome)
         Button("Crea") { crea() }
         Button("Annulla", role: .cancel) {}
+      }
+      .alert("Nuovo file", isPresented: $nuovoFile) {
+        TextField("Nome, per esempio note.txt", text: $nome)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+        Button("Crea") { creaFile() }
+        Button("Annulla", role: .cancel) {}
+      }
+      .confirmationDialog(
+        selezione.percorsi.count == 1
+          ? "Eliminare 1 elemento?" : "Eliminare \(selezione.percorsi.count) elementi?",
+        isPresented: $eliminaScelti, titleVisibility: .visible
+      ) {
+        Button("Elimina con il contenuto", role: .destructive) { eliminaISelezionati() }
+        Button("Annulla", role: .cancel) {}
+      }
+      .sheet(item: $daInviare) { cosa in
+        InvioView(percorso: cosa.percorso, modello: modello)
+          .environmentObject(sessione)
+          .environment(\.modulo, .file)
+          .buttonStyle(StilePremuto())
       }
       .alert(
         "Rinomina", isPresented: Binding(get: { daRinominare != nil }, set: { if !$0 { daRinominare = nil } })
@@ -105,9 +138,9 @@
         }
         Button("Annulla", role: .cancel) {}
       }
-      .sheet(item: $daSpostare) { voce in
-        ScegliCartellaView(voce: voce) { destinazione in
-          sposta(voce, in: destinazione)
+      .sheet(item: $daSpostare) { cosa in
+        ScegliCartellaView(voci: cosa.voci) { destinazione in
+          sposta(cosa.voci, in: destinazione)
         }
       }
       .sheet(item: $daModificare) { voce in
@@ -119,7 +152,89 @@
       }
     }
 
+    // MARK: - Azioni della pagina
+
+    @ViewBuilder
+    private var azioniPagina: some View {
+      if selezionando {
+        AzioneBarra(titolo: "Tutti", simbolo: "checklist", compatta: true) { selezione.alterna(tutte: voci) }
+        AzioneBarra(titolo: "Sposta", simbolo: "folder", compatta: true) {
+          daSpostare = DaSpostare(voci: selezione.scelte(in: voci))
+        }
+        .disabled(selezione.vuota || inCorso)
+        AzioneBarra(titolo: "Elimina", simbolo: "trash", distruttiva: true, inCorso: inCorso, compatta: true)
+        {
+          eliminaScelti = true
+        }
+        .disabled(selezione.vuota)
+        AzioneBarra(
+          titolo: selezione.vuota ? "Fine" : "Fine · \(selezione.titolo)", simbolo: "checkmark",
+          principale: true
+        ) {
+          alternaSelezione()
+        }
+      } else if stato.valore != nil {
+        Menu {
+          Button("Nuova cartella", systemImage: "folder.badge.plus") {
+            nome = ""
+            nuovaCartella = true
+          }
+          Button("Nuovo file", systemImage: "doc.badge.plus") {
+            nome = ""
+            nuovoFile = true
+          }
+        } label: {
+          EtichettaAzione(titolo: "Nuovo", simbolo: "plus", principale: true)
+        }
+        .buttonStyle(StilePremuto())
+        if !voci.isEmpty {
+          AzioneBarra(titolo: "Scegli", simbolo: "checkmark.circle") { alternaSelezione() }
+        }
+      }
+    }
+
+    private func alternaSelezione() {
+      withAnimation(Stile.molla) { selezionando.toggle() }
+      selezione.svuota()
+    }
+
     // MARK: - Pezzi
+
+    /// L'ingresso a Scarica: cosa si muove adesso, o cosa ci si può fare.
+    private var cardScarica: some View {
+      let stato = modello.stato.valore
+      let riepilogo = stato?.riepilogo ?? ""
+      return Button {
+        apriScarica = true
+      } label: {
+        HStack(spacing: 12) {
+          Tessera(simbolo: "link", tinta: tinta, lato: 40)
+            .symbolEffect(.pulse, isActive: !riepilogo.isEmpty)
+          VStack(alignment: .leading, spacing: 3) {
+            Text("Scarica da un link")
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(Stile.testo)
+            Text(riepilogo.isEmpty ? "Link, archivi e invii FTP" : riepilogo)
+              .font(.footnote)
+              .foregroundStyle(riepilogo.isEmpty ? Stile.testoTenue : tinta)
+              .contentTransition(.numericText())
+          }
+          Spacer(minLength: 8)
+          if let libero = stato?.freeBytes {
+            Text("\(Formato.dimensione(libero)) liberi")
+              .font(.system(.caption, design: .monospaced))
+              .foregroundStyle(Stile.testoTenue)
+          }
+          Image(systemName: "chevron.right")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Stile.testoTenue)
+        }
+        .contentShape(Rectangle())
+        .glassPanel(tinta: tinta)
+      }
+      .buttonStyle(StilePremuto())
+      .sensoryFeedback(.success, trigger: modello.riuscite)
+    }
 
     /// Il percorso a briciole: ogni cartella sopra si apre con un tocco.
     private var briciole: some View {
@@ -144,7 +259,21 @@
 
     @ViewBuilder
     private func riga(_ voce: VoceFile) -> some View {
-      if voce.eCartella {
+      if selezionando {
+        Button {
+          selezione.alterna(voce)
+        } label: {
+          HStack(spacing: 12) {
+            Image(systemName: selezione.contiene(voce) ? "checkmark.circle.fill" : "circle")
+              .font(.title3)
+              .foregroundStyle(selezione.contiene(voce) ? tinta : Stile.testoTenue)
+              .contentTransition(.symbolEffect(.replace))
+            contenutoRiga(voce)
+          }
+        }
+        .buttonStyle(StilePremuto())
+        .accessibilityAddTraits(selezione.contiene(voce) ? .isSelected : [])
+      } else if voce.eCartella {
         NavigationLink {
           FileManagerView(cartella: voce.path)
         } label: {
@@ -178,11 +307,18 @@
               .font(.system(.footnote, design: .monospaced))
               .foregroundStyle(Stile.testoTenue)
           }
+          if let lavoro = estrazione(voce), lavoro.state.inCorso {
+            Barra(valore: Double(lavoro.percent) / 100, tinta: tinta)
+            Text(lavoro.state == .active ? "Estrae · \(lavoro.percent)%" : "In coda per l'estrazione")
+              .font(.footnote.weight(.medium))
+              .foregroundStyle(tinta)
+              .contentTransition(.numericText())
+          }
         }
         Spacer(minLength: 8)
         if scarico.inCorso == voce.path {
           ProgressView().controlSize(.small)
-        } else if voce.eCartella {
+        } else if voce.eCartella, !selezionando {
           Image(systemName: "chevron.right")
             .font(.caption.weight(.semibold))
             .foregroundStyle(Stile.testoTenue)
@@ -202,12 +338,17 @@
         if voce.modificabile {
           Button("Modifica", systemImage: "pencil") { daModificare = voce }
         }
+        // Il server estrae solo gli archivi della prima cartella.
+        if inRadice, voce.estraibile, estrazione(voce)?.state.inCorso != true {
+          Button("Estrai", systemImage: "archivebox") { estrai(voce) }
+        }
       }
+      Button("Invia via FTP", systemImage: "paperplane") { daInviare = DaInviare(percorso: voce.path) }
       Button("Rinomina", systemImage: "character.cursor.ibeam") {
         nome = voce.name
         daRinominare = voce
       }
-      Button("Sposta", systemImage: "folder") { daSpostare = voce }
+      Button("Sposta", systemImage: "folder") { daSpostare = DaSpostare(voci: [voce]) }
       Button("Elimina", systemImage: "trash", role: .destructive) { daEliminare = voce }
     }
 
@@ -220,6 +361,26 @@
       // Un aggiornamento fallito dopo il primo non cancella i dati.
       if case .fallito(let errore) = nuovo, errore != .stato(404), stato.valore != nil { return }
       withAnimation(Stile.molla) { stato = nuovo }
+      if let elenco = nuovo.valore {
+        selezione.tieni(elenco.entries)
+        if elenco.entries.isEmpty { selezionando = false }
+      }
+    }
+
+    private func estrazione(_ voce: VoceFile) -> Estrazione? {
+      inRadice ? modello.stato.valore?.estrazione(di: voce.name) : nil
+    }
+
+    /// Avvia l'estrazione: la percentuale compare nella riga. Una password la
+    /// chiede la pagina Scarica.
+    private func estrai(_ voce: VoceFile) {
+      if estrazione(voce)?.needsPassword == true {
+        apriScarica = true
+        return
+      }
+      Task {
+        await modello.esegui(.estrai(nome: voce.name), avviso: "Estrazione avviata", sessione: sessione)
+      }
     }
 
     private func esegui(_ avviso: String, _ lavoro: @escaping () async throws -> Void) {
@@ -247,6 +408,13 @@
       esegui("Cartella creata") { _ = try await client.creaCartella(nome, in: cartella) }
     }
 
+    private func creaFile() {
+      guard PercorsoFile.nomeValido(nome) else { return sessione.mostra(Avviso("Nome non valido")) }
+      let client = sessione.client
+      let (cartella, nome) = (cartella, nome.trimmingCharacters(in: .whitespaces))
+      esegui("File creato") { _ = try await client.creaFile(nome, in: cartella) }
+    }
+
     private func rinomina() {
       guard let voce = daRinominare else { return }
       guard PercorsoFile.nomeValido(nome) else { return sessione.mostra(Avviso("Nome non valido")) }
@@ -255,9 +423,46 @@
       esegui("Rinominato") { _ = try await client.sposta(voce.path, nome: nome) }
     }
 
-    private func sposta(_ voce: VoceFile, in destinazione: String) {
+    private func sposta(_ voci: [VoceFile], in destinazione: String) {
       let client = sessione.client
-      esegui("Spostato") { _ = try await client.sposta(voce.path, in: destinazione) }
+      perOgnuna(voci, "Spostato", "Spostati") { _ = try await client.sposta($0.path, in: destinazione) }
+    }
+
+    private func eliminaISelezionati() {
+      let client = sessione.client
+      perOgnuna(selezione.scelte(in: voci), "Eliminato", "Eliminati") {
+        try await client.elimina(file: $0.path)
+      }
+    }
+
+    /// Lo stesso lavoro su più voci, una alla volta: un errore non ferma le
+    /// altre, e l'avviso dice quante non sono riuscite.
+    private func perOgnuna(
+      _ voci: [VoceFile], _ uno: String, _ tanti: String, _ lavoro: @escaping (VoceFile) async throws -> Void
+    ) {
+      guard !voci.isEmpty else { return }
+      Task {
+        inCorso = true
+        defer { inCorso = false }
+        var errori: [APIError] = []
+        for voce in voci {
+          do {
+            try await lavoro(voce)
+          } catch {
+            errori.append(error as? APIError ?? .nonRaggiungibile(codice: nil))
+          }
+        }
+        if errori.count < voci.count { scarico.riuscite += 1 }
+        if let primo = errori.first {
+          let motivo = primo == .stato(409) ? "Esiste già un elemento con questo nome" : primo.titolo
+          sessione.mostra(Avviso(voci.count == 1 ? motivo : "\(errori.count) non riusciti · \(motivo)"))
+        } else {
+          sessione.mostra(Avviso(voci.count == 1 ? uno : "\(tanti) \(voci.count) elementi"))
+        }
+        selezione.svuota()
+        withAnimation(Stile.molla) { selezionando = false }
+        await carica()
+      }
     }
 
     private func elimina(_ voce: VoceFile) {
@@ -266,10 +471,16 @@
     }
   }
 
-  /// Il foglio per scegliere dove spostare una voce: si naviga tra le
+  /// Le voci da spostare insieme.
+  struct DaSpostare: Identifiable {
+    let id = UUID()
+    let voci: [VoceFile]
+  }
+
+  /// Il foglio per scegliere dove spostare una o più voci: si naviga tra le
   /// cartelle e `Sposta qui` conferma quella aperta.
   struct ScegliCartellaView: View {
-    let voce: VoceFile
+    let voci: [VoceFile]
     let scelta: (String) -> Void
     @EnvironmentObject private var sessione: Sessione
     @Environment(\.dismiss) private var chiudi
@@ -293,7 +504,9 @@
             case .inCorso:
               Scheletro(righe: 4)
             case .pronto(let elenco):
-              let cartelle = elenco.entries.filter { $0.eCartella && $0.path != voce.path }
+              let cartelle = elenco.entries.filter { cartella in
+                cartella.eCartella && !voci.contains { $0.path == cartella.path }
+              }
               if cartelle.isEmpty {
                 Text("Nessuna sottocartella.")
                   .font(.subheadline)
@@ -304,7 +517,7 @@
                   cartella = sotto.path
                 } label: {
                   HStack(spacing: 12) {
-                    Tessera(simbolo: "folder.fill", tinta: Modulo.torrent.colore, lato: 32)
+                    Tessera(simbolo: "folder.fill", tinta: Modulo.file.colore, lato: 32)
                     Text(sotto.name).foregroundStyle(Stile.testo).lineLimit(1)
                     Spacer()
                   }
@@ -332,7 +545,7 @@
             scelta(cartella)
             chiudi()
           }
-          .disabled(PercorsoFile.genitore(voce.path) == cartella)
+          .disabled(voci.allSatisfy { PercorsoFile.genitore($0.path) == cartella })
         }
         .task(id: cartella) {
           let client = sessione.client

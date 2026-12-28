@@ -335,7 +335,7 @@ porta il suo `path` nel file manager.
 
 Accettazione:
 
-- [x] `GET /downloads/files`, `GET|PUT /downloads/files/content`, `POST /downloads/files/folders`, `POST /downloads/files/move`, `DELETE /downloads/files`, `GET /downloads/files/download` (con `Range`).
+- [x] `GET|POST /downloads/files` (con `POST` crea un file), `GET|PUT /downloads/files/content`, `POST /downloads/files/folders`, `POST /downloads/files/move`, `DELETE /downloads/files`, `GET /downloads/files/download` (con `Range`).
 - [x] Senza `FILES_DIR` le rotte rispondono 503 `files_disabled`.
 - [x] Un nome doppio è 409 `already_exists`; la radice non si elimina né si sposta.
 
@@ -352,6 +352,21 @@ serve una policy Bypass per il percorso `/api/v1/downloads/files/shared/*`.
 Accettazione:
 
 - [x] Link scaduto, manomesso o di una cartella non si apre (404, 400).
+
+### DL-014 · Link, archivi e invii FTP
+
+Stato: in corso · Richiesta del proprietario il 2026-12-28
+
+Le funzioni della pagina Scarica dell'hub ron1n (stack `pyload`, INFRA-013…016)
+nell'API, per l'app iOS: scaricare da un link, estrarre un archivio, mandare un
+file a un server FTP, eliminarlo. Il backend la chiama sulla rete Docker `proxy`
+(`SCARICA_URL`).
+
+Accettazione:
+
+- [x] `GET /downloads/direct` dà lo stato, `POST /downloads/direct/actions` esegue un'azione.
+- [x] Se la pagina rifiuta, 422 `direct_rejected` con il suo messaggio; se non risponde, 503 `direct_unreachable`.
+- [x] Le password dei server FTP salvati non escono mai.
 
 ### Dipendenze e ordine
 

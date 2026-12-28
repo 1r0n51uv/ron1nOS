@@ -137,6 +137,22 @@ export function createFilesStore(rootDir: string | undefined) {
       await writeFile(full, content)
     },
 
+    // Un file nuovo, vuoto o con un testo; non ne sostituisce mai uno.
+    async create(parent: unknown, name: unknown, content: unknown = '') {
+      if (!validName(name)) throw new InvalidPathError()
+      if (typeof content !== 'string' || Buffer.byteLength(content) > MAX_TEXT_BYTES)
+        throw new InvalidPathError()
+      const { full, clean } = await resolve(parent)
+      if (!(await stat(full)).isDirectory()) throw new NotAFileError()
+      try {
+        await writeFile(join(full, name), content, { flag: 'wx' })
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw new PathExistsError()
+        throw err
+      }
+      return posix.join(clean, name)
+    },
+
     async mkdir(parent: unknown, name: unknown) {
       if (!validName(name)) throw new InvalidPathError()
       const { full, clean } = await resolve(parent)

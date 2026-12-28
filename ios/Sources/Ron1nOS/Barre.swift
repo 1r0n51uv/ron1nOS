@@ -93,6 +93,7 @@
           Text(voce.titolo)
             .font(.system(size: 10, weight: .bold))
             .lineLimit(1)
+            .minimumScaleFactor(0.75)
         }
         .foregroundStyle(attiva ? tinta : Stile.testo.opacity(0.75))
         .frame(maxWidth: .infinity, minHeight: BarraSchede.altezza - 10)
@@ -114,13 +115,14 @@
   }
 
   extension Scheda {
-    static let tutte: [Scheda] = [.home, .nutrizione, .torrent, .impostazioni]
+    static let tutte: [Scheda] = [.home, .nutrizione, .torrent, .file, .impostazioni]
 
     var titolo: String {
       switch self {
       case .home: "Home"
       case .nutrizione: "Nutrizione"
       case .torrent: "Torrent"
+      case .file: "File"
       case .impostazioni: "Impostazioni"
       }
     }
@@ -158,43 +160,59 @@
     /// Solo il simbolo, per le azioni secondarie quando lo spazio è poco.
     var compatta = false
     let azione: () -> Void
-    @Environment(\.modulo) private var modulo
 
     var body: some View {
-      let tinta = modulo == .home ? Stile.brandTesto : modulo.colore
       Button(action: azione) {
-        HStack(spacing: 6) {
-          Group {
-            if inCorso {
-              ProgressView().controlSize(.small).tint(principale ? Stile.inchiostro : tinta)
-            } else {
-              Image(systemName: simbolo).font(.subheadline.weight(.bold))
-            }
-          }
-          .frame(width: 20)
-          if !compatta {
-            Text(titolo)
-              .font(.subheadline.weight(.semibold))
-              .lineLimit(1)
-              .minimumScaleFactor(0.8)
-          }
-        }
-        .foregroundStyle(principale ? Stile.inchiostro : distruttiva ? Stile.brandTesto : Stile.testo)
-        .padding(.horizontal, compatta ? 0 : 14)
-        .frame(minWidth: 48, maxWidth: principale ? .infinity : nil, minHeight: 48)
-        .background {
-          if principale {
-            Capsule()
-              .fill(LinearGradient(colors: [tinta, tinta.opacity(0.8)], startPoint: .top, endPoint: .bottom))
-              .shadow(color: tinta.opacity(0.45), radius: 10, y: 3)
-          }
-        }
-        .contentShape(Capsule())
-        .animation(Stile.molla, value: inCorso)
+        EtichettaAzione(
+          titolo: titolo, simbolo: simbolo, principale: principale, distruttiva: distruttiva,
+          inCorso: inCorso, compatta: compatta)
       }
       .buttonStyle(StilePremuto())
       .disabled(inCorso)
       .accessibilityLabel(titolo)
+    }
+  }
+
+  /// L'aspetto di un'azione della barra, anche per un menu (IOS-049).
+  struct EtichettaAzione: View {
+    let titolo: String
+    let simbolo: String
+    var principale = false
+    var distruttiva = false
+    var inCorso = false
+    var compatta = false
+    @Environment(\.modulo) private var modulo
+
+    var body: some View {
+      let tinta = modulo == .home ? Stile.brandTesto : modulo.colore
+      HStack(spacing: 6) {
+        Group {
+          if inCorso {
+            ProgressView().controlSize(.small).tint(principale ? Stile.inchiostro : tinta)
+          } else {
+            Image(systemName: simbolo).font(.subheadline.weight(.bold))
+          }
+        }
+        .frame(width: 20)
+        if !compatta {
+          Text(titolo)
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+      }
+      .foregroundStyle(principale ? Stile.inchiostro : distruttiva ? Stile.brandTesto : Stile.testo)
+      .padding(.horizontal, compatta ? 0 : 14)
+      .frame(minWidth: 48, maxWidth: principale ? .infinity : nil, minHeight: 48)
+      .background {
+        if principale {
+          Capsule()
+            .fill(LinearGradient(colors: [tinta, tinta.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+            .shadow(color: tinta.opacity(0.45), radius: 10, y: 3)
+        }
+      }
+      .contentShape(Capsule())
+      .animation(Stile.molla, value: inCorso)
     }
   }
 #endif

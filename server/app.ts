@@ -20,6 +20,9 @@ import { DocumentFullError } from './documents/files.ts'
 import type { DocumentsDeps } from './documents/routes.ts'
 import { documentsRoutes, DocumentsDisabledError, FileTooLargeError } from './documents/routes.ts'
 import { DatabaseUnavailableError } from './db.ts'
+import type { DirectClient } from './direct/client.ts'
+import { DirectRejectedError, DirectUnreachableError } from './direct/client.ts'
+import { directRoutes, InvalidDirectActionError } from './direct/routes.ts'
 import type { DraftService } from './drafts.ts'
 import {
   createDraftService,
@@ -92,6 +95,8 @@ type Deps = {
   // File manager sulla cartella dei download (DL-012, DL-013); senza
   // FILES_DIR il modulo risponde 503 `files_disabled`.
   files?: { store?: FilesStore; links?: Links; publicUrl?: string }
+  // Link, archivi e invii FTP (DL-014); senza, le rotte rispondono 503.
+  direct?: DirectClient
 }
 
 class InvalidLinkError extends Error {}
@@ -109,6 +114,7 @@ export function createApp({
   documents = {},
   about: aboutDeps,
   files = {},
+  direct,
 }: Deps) {
   const app = new Hono()
   const auth = createAuth({ ...authDeps, database })
@@ -214,6 +220,8 @@ export function createApp({
     filesRoutes({ store: filesStore, links: files.links ?? createLinks(), publicUrl: files.publicUrl }),
   )
 
+  app.route('/api/v1/downloads/direct', directRoutes({ client: direct }))
+
   app.get('/api/v1/downloads/:hash', async (c) => {
     const hash = c.req.param('hash')
     if (!isInfohash(hash)) throw new TorrentNotFoundError()
@@ -255,6 +263,12 @@ export function createApp({
   app.all('/api/*', (c) => c.json<ApiError>({ error: 'not_found', message: 'Rotta non trovata' }, 404))
 
   app.onError((err, c) => {
+    if (err instanceof DirectUnreachableError) {
+      return c.json<ApiError>({ error: 'direct_unreachable', message: 'Scarica non risponde' }, 503)
+    }
+    if (err instanceof DirectRejectedError) {
+      return c.json<ApiError>({ error: 'direct_rejected', message: err.message }, 422)
+    }
     if (err instanceof FilesDisabledError) {
       return c.json<ApiError>({ error: 'files_disabled', message: 'File manager non attivo' }, 503)
     }
@@ -276,6 +290,7 @@ export function createApp({
     if (
       err instanceof InvalidPathError ||
       err instanceof InvalidFilesRequestError ||
+      err instanceof InvalidDirectActionError ||
       err instanceof InvalidLinkTtlError
     ) {
       return c.json<ApiError>({ error: 'invalid_request', message: 'Richiesta non valida' }, 400)

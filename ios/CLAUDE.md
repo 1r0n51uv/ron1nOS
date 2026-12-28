@@ -23,7 +23,7 @@ italiano.
   prima nell'API, non duplicata qui.
 - Stile ron1nOS (IOS-043): nero, vetro neutro e una tinta per modulo
   (`Modulo` e `Palette` in Ron1nKit: Nutrizione verde, Server azzurro,
-  Torrent ambra, Impostazioni ardesia). La tinta va su tessere, anelli,
+  Torrent ambra, File viola, Impostazioni ardesia). La tinta va su tessere, anelli,
   barre, azione principale e voce attiva della barra; il resto è neutro. Il
   rosso `#FF2A2A` resta marchio e allarme. Numeri in monospazio. Componenti
   in `Componenti.swift`, token in `Stile.swift`: card a 20, tessere e foto

@@ -36,7 +36,7 @@ Stato: in corso · Richiesta del proprietario il 2026-12-22
 Accettazione:
 
 - [ ] In fondo alla Home una card con i siti pubblicati sul dominio del
-      server: Dashboard, Agenti, Vault, Torrent, Stato, Risorse, Hermes, App iOS.
+      server, tutti quelli del Caddyfile dell'hub: un test confronta l'elenco.
 - [ ] Un tocco apre il sito in Safari; tenendo premuto si copia l'indirizzo.
 - [ ] C'è anche senza accesso a ron1nOS.
 - [ ] Gli indirizzi seguono il dominio dell'API. `vault` rimanda a Tailscale.

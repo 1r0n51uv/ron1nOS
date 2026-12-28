@@ -571,6 +571,37 @@ paths:
             description: "`files_disabled`.",
             content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
           }
+    post:
+      summary: Crea un file (DL-012)
+      description: Vuoto o con un testo; non sostituisce mai un file che c'è già.
+      operationId: createFile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path, name]
+              properties:
+                path: { type: string, description: Cartella che lo contiene. }
+                name: { type: string }
+                content: { type: string, description: Al massimo 1 MB. }
+      responses:
+        "201":
+          description: Il file creato.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileEntry" }
+        "400":
+          {
+            description: "Nome o percorso non valido.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "409":
+          {
+            description: "`already_exists`.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
     delete:
       summary: Elimina un file o una cartella con il suo contenuto (DL-012)
       operationId: deleteFile
@@ -765,6 +796,51 @@ paths:
         "404":
           {
             description: Link non valido o scaduto.,
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /downloads/direct:
+    get:
+      summary: Link, archivi e invii FTP (DL-014)
+      description: >
+        Lo stato della pagina Scarica dell'hub ron1n: i download da link, gli
+        archivi della cartella con la loro estrazione, gli invii FTP e i server
+        salvati, senza password.
+      operationId: getDirect
+      responses:
+        "200":
+          description: Lo stato.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DirectState" }
+        "503":
+          {
+            description: "`direct_unreachable`.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+  /downloads/direct/actions:
+    post:
+      summary: Un'azione su link, archivi e invii FTP (DL-014)
+      operationId: directAction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DirectAction" }
+      responses:
+        "204": { description: Fatto. }
+        "400":
+          {
+            description: "Azione non valida.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "422":
+          {
+            description: "`direct_rejected`: `message` dice perché, da mostrare così com'è.",
+            content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
+          }
+        "503":
+          {
+            description: "`direct_unreachable`.",
             content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } },
           }
   /downloads/{hash}:
@@ -4219,6 +4295,150 @@ components:
         content: { type: string }
         size: { type: number }
         modifiedAt: { type: string, format: date-time }
+    DirectState:
+      type: object
+      required: [paused, speed, freeBytes, captcha, items, transfers, servers]
+      properties:
+        paused: { type: boolean }
+        speed: { type: number, description: byte/s }
+        freeBytes: { type: number }
+        captcha:
+          type: [object, "null"]
+          required: [id, image]
+          properties:
+            id: { type: integer }
+            image:
+              type: [string, "null"]
+              description: "URL `data:` dell'immagine; null se si risolve solo in pyLoad."
+        items: { type: array, items: { $ref: "#/components/schemas/DirectItem" } }
+        transfers: { type: array, items: { $ref: "#/components/schemas/DirectTransfer" } }
+        servers:
+          type: [array, "null"]
+          description: null se l'invio FTP non risponde.
+          items: { $ref: "#/components/schemas/DirectServer" }
+    DirectItem:
+      type: object
+      required:
+        [
+          id,
+          name,
+          site,
+          group,
+          status,
+          detail,
+          size,
+          percent,
+          downloaded,
+          speed,
+          etaSeconds,
+          external,
+          archive,
+        ]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        site: { type: string }
+        group: { type: string, enum: [active, waiting, done, error] }
+        status: { type: string, description: In italiano, da mostrare così com'è. }
+        detail: { type: [string, "null"], description: Il messaggio originale di un errore. }
+        size: { type: number }
+        percent: { type: [integer, "null"] }
+        downloaded: { type: [number, "null"] }
+        speed: { type: [number, "null"] }
+        etaSeconds: { type: [integer, "null"] }
+        external: { type: boolean, description: Un archivio della cartella che non viene da un link. }
+        archive:
+          type: [object, "null"]
+          required: [folder, extracted, job]
+          properties:
+            folder: { type: string, description: La cartella estratta. }
+            extracted: { type: boolean }
+            job:
+              type: [object, "null"]
+              required: [state, percent, error, needsPassword]
+              properties:
+                state: { type: string, enum: [waiting, active, error] }
+                percent: { type: integer }
+                error: { type: [string, "null"] }
+                needsPassword: { type: boolean }
+    DirectTransfer:
+      type: object
+      required: [id, name, server, state, error, conflict, file, size, sent, percent, speed, etaSeconds]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        server: { type: string, description: Il nome del server. }
+        state: { type: string, enum: [waiting, active, done, error] }
+        error: { type: [string, "null"] }
+        conflict: { type: boolean, description: "C'è già un file diverso: si riprova con `replace`." }
+        file: { type: string, description: Il file in corso. }
+        size: { type: number }
+        sent: { type: number }
+        percent: { type: integer }
+        speed: { type: number }
+        etaSeconds: { type: [integer, "null"] }
+    DirectServer:
+      type: object
+      required: [id, name, host, port, user, folder, tls]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        host: { type: string }
+        port: { type: integer }
+        user: { type: string }
+        folder: { type: string }
+        tls: { type: boolean }
+    DirectServerInput:
+      type: object
+      required: [host]
+      properties:
+        name: { type: string }
+        host: { type: string }
+        port: { type: integer, default: 21 }
+        user: { type: string }
+        password: { type: string, description: Vuota su un server salvato lascia quella di prima. }
+        folder: { type: string }
+        tls: { type: boolean, default: false }
+    DirectAction:
+      type: object
+      required: [action]
+      description: >
+        `add` (`text` con uno o più link), `retry` e `remove` (`id`), `clean`,
+        `pause` (`paused`), `captcha` (`id`, `text`), `extract` (`name`,
+        `password`), `cancelExtract` (`name`), `delete` dal disco (`id`, `name`,
+        `withFolder`), `send` (`path`, `serverId` oppure `server` con `save`),
+        `cancelTransfer`, `retryTransfer` (`replace`) e `removeTransfer` (`id`),
+        `saveServer` (`id` per modificarne uno, `server`), `deleteServer` (`id`).
+      properties:
+        action:
+          type: string
+          enum:
+            - add
+            - retry
+            - remove
+            - clean
+            - pause
+            - captcha
+            - extract
+            - cancelExtract
+            - delete
+            - send
+            - cancelTransfer
+            - retryTransfer
+            - removeTransfer
+            - saveServer
+            - deleteServer
+        id: { type: [string, integer], description: Un numero per gli invii e il captcha. }
+        text: { type: string }
+        paused: { type: boolean }
+        name: { type: string }
+        password: { type: string }
+        withFolder: { type: boolean }
+        path: { type: string, description: Dal file manager, es. /Film/a.mkv. }
+        serverId: { type: string }
+        server: { $ref: "#/components/schemas/DirectServerInput" }
+        save: { type: boolean }
+        replace: { type: boolean }
     TorrentDetail:
       description: Un torrent con i dati in più e i suoi file.
       allOf:

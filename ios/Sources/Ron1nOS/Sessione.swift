@@ -5,7 +5,7 @@
 
   /// Le pagine dell'app, nella barra in basso.
   enum Scheda: Hashable {
-    case home, nutrizione, torrent, impostazioni
+    case home, nutrizione, torrent, file, impostazioni
   }
 
   /// Lo stato condiviso dell'app: l'accesso, la pagina aperta, il toast e un

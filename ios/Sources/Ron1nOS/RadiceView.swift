@@ -9,12 +9,13 @@
       case .home: .home
       case .nutrizione: .nutrizione
       case .torrent: .torrent
+      case .file: .file
       case .impostazioni: .impostazioni
       }
     }
   }
 
-  /// L'app ha quattro pagine: Home, Nutrizione, Torrent e Impostazioni. Le
+  /// L'app ha cinque pagine: Home, Nutrizione, Torrent, File e Impostazioni. Le
   /// apre la barra fluttuante di vetro in basso (IOS-044), che prende il
   /// posto di quella di sistema; toccare di nuovo la scheda attiva torna
   /// alla sua prima pagina.
@@ -29,6 +30,7 @@
         scheda(.home) { HomeView() }
         scheda(.nutrizione) { NutrizioneView() }
         scheda(.torrent) { TorrentView() }
+        scheda(.file) { FileManagerView() }
         scheda(.impostazioni) { ImpostazioniView() }
       }
       .tint(sessione.scheda.modulo.colore)
