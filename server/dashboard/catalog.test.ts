@@ -1,11 +1,15 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import {
+  IPHONE_CATALOG,
   IPHONE_SIZES,
   MODULES,
   WIDGET_CATALOG,
   catalogEntry,
+  iphoneEntry,
   iphoneSize,
   optionsError,
   resolveOptions,
@@ -74,6 +78,28 @@ describe('catalogo dei widget', () => {
       expect(w.iphone.length).toBeGreaterThan(0)
       expect(new Set(w.iphone).size).toBe(w.iphone.length)
     }
+  })
+
+  // L'app ha il suo elenco (non può importare questo): ogni widget e ogni
+  // misura che offre devono passare dalla validazione.
+  it('conosce ogni widget dell’app iOS, con le stesse misure (DASH-013)', () => {
+    const swift = readFileSync(
+      new URL('../../ios/Sources/Ron1nKit/CatalogoWidget.swift', import.meta.url),
+      'utf8',
+    )
+    const names = { piccolo: 'small', medio: 'medium', grande: 'large' } as const
+    const widgets = [...swift.matchAll(/id: "([a-z.-]+)",[^\]]*?misure: \[([^\]]+)\]/g)].map((m) => ({
+      id: m[1],
+      sizes: [...m[2].matchAll(/\.(\w+)/g)].map((x) => names[x[1] as keyof typeof names]),
+    }))
+    expect(widgets.length).toBeGreaterThan(15)
+    for (const w of widgets) {
+      const entry = iphoneEntry(w.id) ?? iphoneEntry(`${w.id}:light.a`)
+      expect(entry, w.id).toBeDefined()
+      for (const size of w.sizes) expect(entry?.iphone, w.id).toContain(size)
+    }
+    // Quelli solo dell'app ci sono tutti.
+    expect(widgets.map((w) => w.id)).toEqual(expect.arrayContaining(IPHONE_CATALOG.map((w) => w.id)))
   })
 
   it('riconosce le misure iPhone dalla dimensione in celle', () => {

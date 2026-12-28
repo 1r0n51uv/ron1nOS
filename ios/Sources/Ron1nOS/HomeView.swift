@@ -2,19 +2,19 @@
   import Ron1nKit
   import SwiftUI
 
-  /// La Home (IOS-043): la testata, il pasto di adesso con la spunta, poi
-  /// Server e Download affiancati, quello che è in corso se si muove qualcosa e
-  /// in fondo gli accessi rapidi ai siti del server.
-  /// Si aggiorna ogni 5 secondi e con il gesto di tirare giù.
+  /// La Home (IOS-028): la testata, quello che è in corso se si muove qualcosa,
+  /// poi i widget scelti nella loro griglia. `Modifica` li sposta, ne cambia la
+  /// misura, li toglie e ne aggiunge; la disposizione resta sul server. Si
+  /// aggiorna ogni 5 secondi e con il gesto di tirare giù.
   struct HomeView: View {
     @EnvironmentObject private var sessione: Sessione
-    @State private var server = Carico<StatoServer>.inCorso
-    @State private var download = Carico<Download>.inCorso
-    @State private var scarica: StatoScarica?
-    @State private var giornoNutrizione = Carico<GiornoDieta>.inCorso
+    @StateObject private var modello = ModelloHome()
+    @State private var modifica = false
+    @State private var trascinato: String?
+    @State private var aggiungi = false
+    @State private var apriCasa = false
+    @State private var chiedeRipristino = false
     @State private var aggiornando = false
-    /// Il pasto che il server sta confermando: la sua spunta gira.
-    @State private var confermando: String?
 
     var body: some View {
       ScrollView {
@@ -24,73 +24,159 @@
           if daAccedere {
             invito
               .comparsa(1)
-          } else {
-            CardPasto(
-              carico: giornoNutrizione, slot: slotCorrente, confermando: confermando,
-              conferma: { id in Task { await mangiato(id) } },
-              apri: { sessione.scheda = .nutrizione }
-            )
-            .comparsa(1)
-            HStack(alignment: .top, spacing: Stile.traCard) {
-              CardServer(carico: server)
-              Button {
-                sessione.scheda = .torrent
-              } label: {
-                CardTorrent(carico: download)
-              }
-              .buttonStyle(StilePremuto())
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .comparsa(2)
-            if !attivita.isEmpty {
-              CardAttivita(attivita: attivita) { voce in
-                if voce.genere == .torrent { sessione.scheda = .torrent } else { sessione.mostraScarica() }
-              }
-              .transition(.opacity.combined(with: .move(edge: .top)))
-              .comparsa(3)
-            }
           }
-          // Anche senza accesso: gli indirizzi servono sempre.
-          CardCollegamenti()
-            .comparsa(4)
+          if !attivita.isEmpty, !modifica {
+            CardAttivita(attivita: attivita) { voce in
+              if voce.genere == .torrent { sessione.scheda = .torrent } else { sessione.mostraScarica() }
+            }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+          }
+          griglia
+            .comparsa(2)
+          piede
         }
         .padding(.horizontal, Stile.margine)
         .padding(.top, 4)
         .padding(.bottom, 24)
         .animation(Stile.molla, value: attivita.map(\.id))
+        .animation(Stile.molla, value: modifica)
       }
+      .onDrop(of: [.text], delegate: LascioFuori(trascinato: $trascinato))
       .paginaScheda()
       .navigationBarTitleDisplayMode(.inline)
-      .task(id: sessione.versione) { await carica(visibile: true) }
-      .aggiornaOgni(5) { await carica() }
+      .navigationDestination(isPresented: $apriCasa) { CasaView(modello: modello) }
+      .sensoryFeedback(.impact(weight: .medium), trigger: modifica)
+      .sensoryFeedback(.success, trigger: modello.riusciti)
+      .sheet(isPresented: $aggiungi) {
+        AggiungiWidgetView(modello: modello)
+          .environmentObject(sessione)
+          .environment(\.modulo, .home)
+          .buttonStyle(StilePremuto())
+      }
+      .confirmationDialog(
+        "Rimettere la Home di partenza?", isPresented: $chiedeRipristino, titleVisibility: .visible
+      ) {
+        Button("Ripristina", role: .destructive) { Task { await modello.ripristina(sessione) } }
+        Button("Annulla", role: .cancel) {}
+      }
+      .task(id: sessione.versione) {
+        await modello.caricaDisposizione(sessione)
+        await carica(visibile: true)
+      }
+      .aggiornaOgni(5) { if !modifica { await carica() } }
       .refreshable { await carica() }
+      // Un widget nuovo vuole subito i suoi dati; fuori dalla modifica, anche
+      // un cambio fatto dal menu si salva.
+      .onChange(of: modello.disposizione) { prima, dopo in
+        Task {
+          // Spostare non chiede dati: solo un widget in più.
+          if !Set(dopo.widget.map(\.id)).isSubset(of: prima.widget.map(\.id)) { await carica() }
+          if !modifica { await modello.salva(sessione) }
+        }
+      }
+      .onDisappear { if modifica { fine() } }
+    }
+
+    private var griglia: some View {
+      GrigliaHome {
+        ForEach(modello.disposizione.posti, id: \.widget.id) { posto in
+          if let tipo = posto.widget.tipo {
+            CasellaWidget(
+              widget: posto.widget, tipo: tipo, modifica: modifica, trascinato: $trascinato, modello: modello,
+              entra: { modifica = true }
+            ) {
+              VistaWidget(widget: posto.widget, tipo: tipo, modello: modello) { apriCasa = true }
+            }
+            .layoutValue(key: GrigliaHome.Cella.self, value: posto)
+            .transition(.scale(scale: 0.8).combined(with: .opacity))
+          }
+        }
+      }
     }
 
     /// Torrent, link, estrazioni e invii FTP che si muovono adesso.
-    private var attivita: [Attivita] { Attivita.inCorso(torrent: download.valore, scarica: scarica) }
+    private var attivita: [Attivita] {
+      Attivita.inCorso(torrent: modello.download.valore, scarica: modello.scarica)
+    }
+
+    // MARK: - Testata e piede
 
     private var testata: some View {
-      VStack(alignment: .leading, spacing: 2) {
-        HStack(spacing: 8) {
-          Text(
-            Date.now.formatted(
-              .dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "it_IT"))
+      HStack(alignment: .bottom, spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(spacing: 8) {
+            Text(
+              Date.now.formatted(
+                .dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "it_IT"))
+              )
+              .uppercased()
             )
-            .uppercased()
-          )
-          .font(.system(.caption, design: .monospaced).weight(.medium))
-          .tracking(1.2)
-          .foregroundStyle(Stile.brandTesto)
-          Spacer(minLength: 0)
-          InAggiornamento(attivo: aggiornando)
+            .font(.system(.caption, design: .monospaced).weight(.medium))
+            .tracking(1.2)
+            .foregroundStyle(Stile.brandTesto)
+            InAggiornamento(attivo: aggiornando)
+          }
+          Text(modifica ? "Modifica Home" : saluto)
+            .font(.largeTitle.weight(.bold))
+            .foregroundStyle(Stile.testo)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .contentTransition(.opacity)
         }
-        .animation(Stile.molla, value: aggiornando)
-        Text(saluto)
-          .font(.largeTitle.weight(.bold))
-          .foregroundStyle(Stile.testo)
+        .accessibilityElement(children: .combine)
+        Spacer(minLength: 0)
+        if modifica {
+          Button {
+            aggiungi = true
+          } label: {
+            Image(systemName: "plus").glassIcona()
+          }
+          .accessibilityLabel("Aggiungi widget")
+        }
+        Button {
+          if modifica { fine() } else { modifica = true }
+        } label: {
+          Image(systemName: modifica ? "checkmark" : "square.grid.2x2")
+            .contentTransition(.symbolEffect(.replace))
+            .glassIcona()
+        }
+        .accessibilityLabel(modifica ? "Fine" : "Modifica Home")
       }
+      .buttonStyle(StilePremuto())
+      .animation(Stile.molla, value: aggiornando)
       .padding(.bottom, 4)
-      .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var piede: some View {
+      if modello.disposizione.widget.isEmpty, !modifica {
+        StatoVuoto(
+          simbolo: "square.grid.2x2.fill", titolo: "Home vuota",
+          testo: "Scegli cosa vedere appena apri l'app.",
+          tinta: Stile.brandTesto
+        ) {
+          Button("Aggiungi widget") { aggiungi = true }
+            .pulsantePieno(Stile.brandTesto)
+            .buttonStyle(StilePremuto())
+        }
+      }
+      if modifica {
+        HStack(spacing: 8) {
+          Button("Aggiungi widget") { aggiungi = true }.glassChip()
+          Button("Ripristina") { chiedeRipristino = true }.glassChip()
+        }
+        .buttonStyle(StilePremuto())
+        .frame(maxWidth: .infinity)
+        NotaWidget("Trascina per spostare. Il pulsante in basso a destra cambia forma e contenuto.")
+          .multilineTextAlignment(.center)
+          .frame(maxWidth: .infinity)
+      }
+    }
+
+    private func fine() {
+      modifica = false
+      trascinato = nil
+      Task { await modello.salva(sessione) }
     }
 
     private var saluto: String {
@@ -104,7 +190,7 @@
     /// Senza sessione le rotte rispondono 401, senza la chiave giusta le ferma
     /// Cloudflare: in tutti e due i casi la Home manda all'accesso.
     private var daAccedere: Bool {
-      for errore in [erroreDi(server), erroreDi(download), erroreDi(giornoNutrizione)] {
+      for errore in [erroreDi(modello.server), erroreDi(modello.download), erroreDi(modello.giorno)] {
         if let errore, case .login = errore { return true }
         if let errore, case .accesso = errore { return true }
       }
@@ -119,7 +205,7 @@
     /// La chiave di Cloudflare viene prima del codice: senza, il codice non
     /// arriva nemmeno al server.
     private var erroreAccess: APIError? {
-      [erroreDi(server), erroreDi(download), erroreDi(giornoNutrizione)].compactMap { $0 }
+      [erroreDi(modello.server), erroreDi(modello.download), erroreDi(modello.giorno)].compactMap { $0 }
         .first { if case .accesso = $0 { true } else { false } }
     }
 
@@ -136,45 +222,10 @@
       }
     }
 
-    /// Lo slot che corrisponde all'ora, secondo gli orari dei pasti.
-    private var slotCorrente: String {
-      sessione.promemoria.slotCorrente(
-        minuti: Promemoria.minutiDi(Date(), fuso: sessione.formati.fuso))
-    }
-
-    private func mangiato(_ piano: String) async {
-      confermando = piano
-      defer { confermando = nil }
-      if await sessione.conferma(piano: piano) {
-        sessione.mostra(Avviso("Mangiato"))
-        await carica()
-      } else {
-        sessione.mostra(.nonSalvato)
-      }
-    }
-
-    /// Legge le tre card insieme. Con `visibile` (all'apertura e quando
-    /// cambia l'accesso) la pillola Aggiorno dice che sta caricando; il
-    /// giro dei 5 secondi resta silenzioso. I dati nuovi entrano con una
-    /// molla, i numeri scorrono.
     private func carica(visibile: Bool = false) async {
       if visibile { aggiornando = true }
       defer { if visibile { aggiornando = false } }
-      let client = sessione.autenticazione.client()
-      async let nuovoServer = Carico.da { try await client.statoServer() }
-      async let nuoviDownload = Carico.da { try await client.download() }
-      async let nuovoGiorno = Carico.da { try await client.dieta() }
-      // Senza lo stack pyload la Home resta com'è: niente errore, niente card.
-      async let nuovoScarica = try? await client.statoScarica()
-      let (letti, scaricati, giorno) = await (nuovoServer, nuoviDownload, nuovoGiorno)
-      let statoScarica = await nuovoScarica
-      withAnimation(Stile.molla) {
-        server = letti
-        download = scaricati
-        scarica = statoScarica
-        giornoNutrizione = giorno
-      }
-      if let valore = scaricati.valore { sessione.letti(valore) }
+      await modello.carica(sessione)
     }
   }
 #endif

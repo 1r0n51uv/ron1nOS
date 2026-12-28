@@ -34,6 +34,7 @@ describe('integrazioni (SET-009)', () => {
     expect(list[0]).toMatchObject({ name: 'Postgres', env: ['DATABASE_URL'], checkedAt: now.toISOString() })
     expect(list[1].env).toContain('YAZIO_TOKEN_KEY')
     expect(list[2].env).toEqual([])
+    expect(list[4].env).toEqual(['HASS_TOKEN'])
   })
 
   it('gli errori hanno un messaggio scritto qui, mai quello grezzo con indirizzi', async () => {

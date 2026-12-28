@@ -81,11 +81,13 @@ describe('layout predefinito (DASH-008)', () => {
 
   it('sull’iPhone segue DASH-010, con i due piccoli affiancati', () => {
     expect(defaultLayout('iphone').items).toEqual([
-      { id: 'nutrition.summary', x: 0, y: 0, w: 4, h: 4 },
-      { id: 'workout.summary', x: 0, y: 4, w: 4, h: 2 },
-      { id: 'server.metric', x: 0, y: 6, w: 2, h: 2 },
+      { id: 'nutrition.next-meal', x: 0, y: 0, w: 4, h: 2 },
+      { id: 'home.weather', x: 0, y: 2, w: 2, h: 2 },
+      { id: 'home.active', x: 2, y: 2, w: 2, h: 2 },
+      { id: 'home.scenes', x: 0, y: 4, w: 4, h: 2 },
+      { id: 'server.summary', x: 0, y: 6, w: 2, h: 2 },
       { id: 'downloads.speed', x: 2, y: 6, w: 2, h: 2 },
-      { id: 'documents.summary', x: 0, y: 8, w: 4, h: 2 },
+      { id: 'app.links', x: 0, y: 8, w: 4, h: 4 },
     ])
   })
 })
@@ -108,6 +110,23 @@ describe('griglia dell’iPhone (DASH-010)', () => {
     expect(() => phone(item('server.summary', 0, 0, 3, 2))).toThrow('Misura non ammessa')
     expect(() => phone(item('weight.summary', 0, 0, 4, 2))).toThrow('non disponibile su iPhone')
     expect(() => phone(item('server.metric', 3, 0, 2, 2))).toThrow('Fuori dalla griglia')
+  })
+
+  it('accetta i widget solo dell’app, con una copia per dispositivo (DASH-013)', () => {
+    expect(() =>
+      phone(
+        item('home.device:light.sala', 0, 0, 2, 2),
+        item('home.device:switch.pc', 2, 0, 2, 2),
+        item('home.rooms', 0, 2, 4, 4),
+      ),
+    ).not.toThrow()
+    const due = item('home.device:light.sala', 0, 0, 2, 2)
+    expect(() => phone(due, { ...due, y: 2 })).toThrow('ripetuto')
+    for (const id of ['home.device', 'home.device:', 'home.device:lock.porta', 'home.rooms:x', 'altro']) {
+      expect(() => phone(item(id, 0, 0, 2, 2)), id).toThrow('sconosciuto')
+    }
+    expect(() => phone(item('home.device:light.sala', 0, 0, 4, 2))).toThrow('Misura')
+    expect(() => validateLayout(layout(item('home.rooms', 0, 0, 8, 8)))).toThrow('sconosciuto')
   })
 
   it('rifiuta sovrapposizioni come sul desktop', () => {
