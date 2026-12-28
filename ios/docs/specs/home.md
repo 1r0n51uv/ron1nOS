@@ -21,13 +21,25 @@ Accettazione:
       l'80%, poi temperatura, da quanto è acceso e la rete
       (`GET /server/stats`).
 - [ ] La card Torrent mostra la velocità totale, i primi tre download
-      attivi con barra e tempo rimanente e il riepilogo di coda e seed
+      attivi con barra e tempo rimanente (nella card In corso, IOS-027)
       (`GET /downloads`).
 - [ ] La Home si aggiorna ogni 5 secondi e con il gesto di tirare giù.
 - [ ] Senza accesso valido (401) la Home mostra solo l'invito ad accedere
       da Impostazioni, al posto delle card.
 - [ ] Una card in errore mostra il titolo dell'errore e il codice, senza
       bloccare l'altra.
+
+### IOS-027 · In corso
+
+Stato: in corso · Richiesta del proprietario il 2026-12-28
+
+Accettazione:
+
+- [ ] Quando qualcosa si muove, una card mostra torrent, download da link,
+      estrazioni e invii FTP, ognuno con barra, percentuale, velocità e tempo.
+- [ ] Se è tutto fermo la card non c'è. Chi è solo in coda non compare.
+- [ ] Un tocco apre Torrent o Scarica.
+- [ ] Se i link e gli invii non rispondono, la Home non mostra errori.
 
 ### IOS-026 · Accessi rapidi
 

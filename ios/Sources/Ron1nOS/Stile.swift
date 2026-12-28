@@ -125,11 +125,12 @@
           colors: [Stile.foschia.opacity(0.18), .clear], center: UnitPoint(x: fase ? 0.6 : 0.3, y: 1.2),
           startRadius: 0, endRadius: 420)
       }
+      // L'animazione vale solo per gli aloni. Con `withAnimation` prendeva
+      // tutto quello che cambiava in quel momento: i campi di un foglio
+      // scorrevano su e giù senza fermarsi.
+      .animation(.easeInOut(duration: 10).repeatForever(autoreverses: true), value: fase)
       .animation(.easeInOut(duration: 0.6), value: modulo)
-      .onAppear {
-        guard !ridotto else { return }
-        withAnimation(.easeInOut(duration: 10).repeatForever(autoreverses: true)) { fase = true }
-      }
+      .onAppear { fase = !ridotto }
     }
   }
 

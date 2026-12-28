@@ -33,36 +33,4 @@
       }
     }
   }
-
-  /// I torrent che scaricano, a tutta larghezza sotto le due card: nome,
-  /// barra e tempo rimanente, più il riepilogo di coda e seed.
-  struct CardInDownload: View {
-    let download: Download
-
-    var body: some View {
-      VStack(alignment: .leading, spacing: 14) {
-        ForEach(download.inVista, id: \.hash) { torrent in
-          VStack(alignment: .leading, spacing: 6) {
-            Text(torrent.name)
-              .font(.subheadline)
-              .foregroundStyle(Stile.testo)
-              .lineLimit(1)
-              .truncationMode(.middle)
-            Barra(valore: torrent.progress, tinta: Modulo.torrent.colore)
-            Text(torrent.dettaglio)
-              .font(.system(.caption, design: .monospaced))
-              .foregroundStyle(Stile.testoTenue)
-              .contentTransition(.numericText())
-          }
-          .accessibilityElement(children: .combine)
-        }
-        if !download.riepilogo.isEmpty {
-          Text(download.riepilogo)
-            .font(.system(.caption, design: .monospaced))
-            .foregroundStyle(Stile.testoTenue)
-        }
-      }
-      .glassPanel()
-    }
-  }
 #endif

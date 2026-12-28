@@ -19,6 +19,17 @@
     @State private var daEliminare: ServerFTP?
     @State private var pronto = false
 
+    init(percorso: String, modello: ScaricaModello) {
+      self.percorso = percorso
+      self.modello = modello
+      // Subito il server giusto: con i campi che comparivano e sparivano il
+      // foglio si apriva in movimento.
+      let server = modello.stato.valore?.servers ?? []
+      let ultimo = UserDefaults.standard.string(forKey: "ultimoServerFTP") ?? ""
+      _scelto = State(initialValue: server.contains { $0.id == ultimo } ? ultimo : server.first?.id)
+      _pronto = State(initialValue: modello.stato.valore != nil)
+    }
+
     private var server: [ServerFTP] { modello.stato.valore?.servers ?? [] }
     private var conCampi: Bool { scelto == nil || modificato != nil }
 
