@@ -9,7 +9,7 @@ Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 
 - I pasti di oggi e quello che va preparato, in una risposta sola per il
   pannello di casa (`/api/v1/nutrition/panel`)
-  ([#PR](https://github.com/1r0n51uv/ron1nos/pull/PR))
+  ([#262](https://github.com/1r0n51uv/ron1nos/pull/262))
 
 ## 2026-12-28
 
