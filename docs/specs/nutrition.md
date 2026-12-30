@@ -450,6 +450,23 @@ Accettazione:
       composta. Eliminare una ricetta usata come parte dà 409 `recipe_in_use`.
 - [ ] Rotte in `api/openapi.yaml`, con test.
 
+#### NUT-038 · Pasti per il pannello di casa
+
+Stato: in corso · Origine: richiesta del proprietario il 2026-12-30
+
+Il tablet all'ingresso ([`ron1n-home`](https://github.com/1r0n51uv/ron1n-home))
+mostra i piatti di oggi e cosa scongelare o preparare prima. I dati li legge
+Home Assistant, che sta sullo stesso server, e li passa al tablet.
+
+Accettazione:
+
+- [x] `GET /nutrition/panel` dà i pasti non vuoti di oggi con orario, stato,
+      foto, alimenti e procedimento.
+- [x] Dà anche le azioni attive delle ricette in programma (NUT-035) da fare
+      oggi. Una rimasta indietro resta finché il suo pasto è da mangiare.
+- [x] Una ricetta composta (NUT-037) porta foto, passi e azioni delle parti.
+- [x] Rotta in `api/openapi.yaml`, con test.
+
 #### NUT-028 · Alimenti recenti
 
 Stato: fatto (#214) · Origine: nuovo · Serve a IOS-031 dell'app iOS

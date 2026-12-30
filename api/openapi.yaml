@@ -1839,6 +1839,21 @@ paths:
               schema: { $ref: "#/components/schemas/NutritionWeek" }
         "400": { $ref: "#/components/responses/InvalidRequest" }
         "503": { $ref: "#/components/responses/DatabaseUnavailable" }
+  /nutrition/panel:
+    get:
+      summary: I pasti di oggi e cosa preparare, per il pannello di casa (NUT-038)
+      description: >
+        Una risposta sola e piccola, che Home Assistant legge e passa al tablet
+        all'ingresso: i pasti non vuoti di oggi e le azioni delle ricette
+        (NUT-035) da fare oggi, o prima se il pasto deve ancora arrivare.
+      operationId: getNutritionPanel
+      responses:
+        "200":
+          description: Pasti di oggi e cose da preparare.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NutritionPanel" }
+        "503": { $ref: "#/components/responses/DatabaseUnavailable" }
   /nutrition/templates/{id}/apply:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3889,6 +3904,55 @@ components:
               foodId: { type: string, format: uuid }
               food: { type: object, description: Un risultato esterno della ricerca, entra nel catalogo. }
               grams: { $ref: "#/components/schemas/Grams" }
+    NutritionPanel:
+      type: object
+      required: [date, meals, tasks]
+      properties:
+        date: { type: string, format: date }
+        meals:
+          type: array
+          items:
+            type: object
+            required: [slot, time, state, name, kcal, recipeId, imageUrl, items, steps]
+            properties:
+              slot: { $ref: "#/components/schemas/MealSlot" }
+              time: { $ref: "#/components/schemas/ReminderTime" }
+              state: { type: string, enum: [planned, eaten, skipped] }
+              name: { type: string, description: "La ricetta, o i primi alimenti." }
+              kcal: { type: number }
+              recipeId: { type: [string, "null"], format: uuid }
+              imageUrl:
+                {
+                  type: [string, "null"],
+                  description: "La foto della ricetta (NUT-034, NUT-036); di una composta senza foto, quella di una parte.",
+                }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [name, grams]
+                  properties:
+                    name: { type: string }
+                    grams: { type: integer }
+              steps: { type: array, items: { type: string } }
+        tasks:
+          type: array
+          description: In ordine di scadenza.
+          items:
+            type: object
+            required: [id, title, dueDate, dueTime, meal]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              dueDate: { type: string, format: date }
+              dueTime: { $ref: "#/components/schemas/ReminderTime" }
+              meal:
+                type: object
+                required: [date, slot, name]
+                properties:
+                  date: { type: string, format: date }
+                  slot: { $ref: "#/components/schemas/MealSlot" }
+                  name: { type: string }
     NutritionWeek:
       type: object
       required: [from, days]
