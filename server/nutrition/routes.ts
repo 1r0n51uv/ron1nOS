@@ -37,6 +37,7 @@ import { countUnmatched, listUnmatched, setEquivalent } from './matching.ts'
 import { getReport } from './report.ts'
 import { recentFoods } from './foods.ts'
 import { findBarcode, searchFoods } from './search.ts'
+import { getPanel } from './panel.ts'
 import type { PhotoGenerator } from './photos.ts'
 import { readPhoto, startPhoto } from './photos.ts'
 import { getWeek } from './week.ts'
@@ -342,6 +343,9 @@ export function nutritionRoutes({
     const from = c.req.query('from') ? check(Day, c.req.query('from')) : mondayOf(today(now()))
     return c.json(await getWeek(c.get('db'), from))
   })
+
+  // I pasti di oggi e cosa preparare, per il pannello di casa (NUT-038).
+  app.get('/panel', async (c) => c.json(await getPanel(c.get('db'), today(now()))))
 
   // Registra uno o più alimenti in uno slot di un giorno qualsiasi (NUT-003):
   // un alimento del catalogo (foodId) o un risultato esterno (food), che

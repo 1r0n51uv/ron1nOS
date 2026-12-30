@@ -5,6 +5,12 @@ in alto. Ogni PR aggiunge la sua riga in cima, sotto il giorno del merge.
 Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 `sha-<commit>`.
 
+## 2026-12-30
+
+- I pasti di oggi e quello che va preparato, in una risposta sola per il
+  pannello di casa (`/api/v1/nutrition/panel`)
+  ([#PR](https://github.com/1r0n51uv/ron1nos/pull/PR))
+
 ## 2026-12-28
 
 - API della casa per l'app iOS: stato e comandi di Home Assistant (`/home`, HOME-001, HOME-002) e widget solo dell'iPhone (DASH-013) ([#260](https://github.com/1r0n51uv/ron1nOS/pull/260))

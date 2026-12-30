@@ -182,6 +182,9 @@ async function load(db: Queryable, where: string, params: unknown[]): Promise<Re
 
 export const listRecipes = (db: Queryable) => load(db, '', [])
 
+export const recipesById = (db: Queryable, ids: string[]) =>
+  ids.length ? load(db, 'where id = any($1)', [ids]) : Promise.resolve([])
+
 export async function getRecipe(db: Queryable, id: string) {
   const [recipe] = await load(db, 'where id = $1', [id])
   if (!recipe) throw new NotFoundError('Ricetta non trovata')
