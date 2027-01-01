@@ -1,7 +1,18 @@
 // Da Home Assistant al contratto di api/openapi.yaml (HOME-001): le stesse
 // regole dell'app del tablet all'ingresso (repo ron1n-home, casa/Casa.kt).
 
-export type Entity = { entity_id: string; state: string; attributes: Record<string, unknown> }
+import type { HomeConsole, HomePc } from './console.ts'
+import { toConsole, toPc } from './console.ts'
+import type { HomeRobot } from './robot.ts'
+import { batteryOf, isRobotEntry, toRobot } from './robot.ts'
+import { ABSENT, domain, list, num, str } from './values.ts'
+
+export type Entity = {
+  entity_id: string
+  state: string
+  attributes: Record<string, unknown>
+  last_changed?: string
+}
 export type Area = { area_id: string; name: string }
 export type Device = {
   id: string
@@ -16,6 +27,7 @@ export type RegistryEntry = {
   ai?: string
   pl?: string
   tk?: string
+  en?: string
   ec?: number
   hb?: boolean
   lb?: string[]
@@ -51,6 +63,8 @@ export type HomeDevice = {
   watts: number | null
   // Prima di spegnerlo si chiede conferma: etichetta `conferma` in Home Assistant.
   confirm: boolean
+  // Lo script che accende una TV uscita dalla rete.
+  wake: string | null
   // Solo per le luci che si regolano: le tinte che sanno fare e quella di adesso.
   light: { tints: Tint[]; tint: Tint | null } | null
 }
@@ -66,16 +80,14 @@ export type HomeState = {
     playing: boolean
     volume: number | null
     can: { pause: boolean; next: boolean; previous: boolean; volume: boolean }
+    // Il telecomando della TV, per volume e salti.
+    remote: string | null
+    // A che punto è un video, all'istante `at`: solo se lo dice ron1n tvOS.
+    position: { seconds: number; duration: number; at: string } | null
   }[]
-  console: {
-    name: string
-    reachable: boolean
-    on: boolean
-    game: string | null
-    level: number | null
-    progress: number | null
-    trophies: { platinum: number; gold: number; silver: number; bronze: number } | null
-  } | null
+  robots: HomeRobot[]
+  console: HomeConsole | null
+  pc: HomePc | null
   weather: {
     condition: string
     temperature: number | null
@@ -90,7 +102,6 @@ export type HomeState = {
 export type Forecast = { datetime: string; condition?: string; temperature?: number; templow?: number }
 export type Statistic = { start: number; mean?: number | null; change?: number | null }
 
-const ABSENT = new Set(['unavailable', 'unknown'])
 const KINDS: Record<string, DeviceKind> = {
   light: 'light',
   switch: 'plug',
@@ -98,24 +109,24 @@ const KINDS: Record<string, DeviceKind> = {
   vacuum: 'robot',
 }
 const KIND_ORDER: DeviceKind[] = ['light', 'plug', 'tv', 'robot']
-// Gli interruttori della base del robot (lavaggio, svuotamento) non sono
-// prese: un tocco per sbaglio li farebbe partire.
-const ROBOT_PLATFORMS = new Set(['roborock'])
 const COLOR_MODES = new Set(['hs', 'xy', 'rgb', 'rgbw', 'rgbww'])
 const FIRST_SCENES = ['esco', 'rientro', 'notte']
 
-const domain = (id: string) => id.split('.')[0]
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null)
-const list = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : [])
+// Cosa c'è nel player di ron1n tvOS.
+const ON_AIR = 'sensor.tv_in_onda'
+
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'it')
 
 function visibleEntities(states: Entity[], registry: Registry) {
   const info = new Map(registry.entities.map((e) => [e.ei, e]))
   const visible = states.filter((s) => {
     const e = info.get(s.entity_id)
-    const robotBase = ROBOT_PLATFORMS.has(e?.pl ?? '') && domain(s.entity_id) === 'switch'
-    return !(e && (e.ec !== undefined || e.hb || robotBase))
+    // Gli interruttori della base del robot (lavaggio, svuotamento) non sono
+    // prese: un tocco per sbaglio li farebbe partire.
+    const robotBase = isRobotEntry(e) && domain(s.entity_id) === 'switch'
+    // I consumi della PS5 li misura lei: non è una presa, e si conterebbero due volte.
+    const ps5 = e?.pl === 'mqtt' && s.entity_id.split('.')[1].startsWith('ps5_')
+    return !(e && (e.ec !== undefined || e.hb || robotBase || ps5))
   })
   return { info, visible }
 }
@@ -183,6 +194,7 @@ export function tintData(e: Entity, tint: Tint) {
 
 export function toHome(states: Entity[], registry: Registry): Omit<HomeState, 'energy'> {
   const { info, visible } = visibleEntities(states, registry)
+  const all = new Map(states.map((e) => [e.entity_id, e]))
   const areas = new Map(registry.areas.map((a) => [a.area_id, a.name]))
   const hardware = new Map(registry.devices.map((d) => [d.id, d]))
   const nameOf = (e: Entity) => str(e.attributes.friendly_name) ?? e.entity_id.split('.')[1]
@@ -201,10 +213,18 @@ export function toHome(states: Entity[], registry: Registry): Omit<HomeState, 'e
     if (domain(e.entity_id) === 'switch' && di) plugsPerDevice.set(di, (plugsPerDevice.get(di) ?? 0) + 1)
   }
 
+  const isTv = (e: Entity) => domain(e.entity_id) === 'media_player' && e.attributes.device_class === 'tv'
+  const tvs = visible.filter(isTv).length
+  // `script.accendi_` e il nome dell'entità; con una TV sola basta `script.accendi_tv`.
+  const wakeOf = (id: string) =>
+    [`script.accendi_${id.split('.')[1]}`, ...(tvs === 1 ? ['script.accendi_tv'] : [])].find((s) =>
+      all.has(s),
+    ) ?? null
+
   const devices = visible
     .flatMap((e): HomeDevice[] => {
       const kind = KINDS[domain(e.entity_id)]
-      if (!kind || (kind === 'tv' && e.attributes.device_class !== 'tv')) return []
+      if (!kind || (kind === 'tv' && !isTv(e))) return []
       const di = info.get(e.entity_id)?.di
       const alone = kind === 'plug' && di !== undefined && plugsPerDevice.get(di) === 1
       const own = hardwareOf(e.entity_id)
@@ -231,12 +251,13 @@ export function toHome(states: Entity[], registry: Registry): Omit<HomeState, 'e
             kind === 'light' && brightness !== null
               ? Math.max(1, Math.round((brightness / 255) * 100))
               : kind === 'robot'
-                ? num(e.attributes.battery_level)
+                ? batteryOf(e, all, registry)
                 : null,
           watts: meter
             ? Math.round(Number(meter.state) * (meter.attributes.unit_of_measurement === 'kW' ? 1000 : 1))
             : null,
           confirm: info.get(e.entity_id)?.lb?.includes('conferma') ?? false,
+          wake: kind === 'tv' ? wakeOf(e.entity_id) : null,
           light: kind === 'light' ? lightOf(e) : null,
         },
       ]
@@ -263,29 +284,34 @@ export function toHome(states: Entity[], registry: Registry): Omit<HomeState, 'e
     }))
     .sort((a, b) => rank(a.name) - rank(b.name) || byName(a, b))
 
+  // Il telecomando che sta sullo stesso dispositivo della TV.
+  const remoteOf = (id: string) => {
+    const di = info.get(id)?.di
+    const remote = registry.entities.find((r) => di && r.di === di && domain(r.ei) === 'remote')?.ei
+    return remote && all.has(remote) ? remote : null
+  }
+  // Con due TV non si sa di quale parla ron1n tvOS.
+  const onAir = tvs === 1 ? all.get(ON_AIR) : undefined
+
   const players = visible
     .filter((e) => domain(e.entity_id) === 'media_player' && !consoles.has(e.entity_id))
-    .flatMap((e) => {
-      const app = str(e.attributes.app_name)
-      const title = str(e.attributes.media_title) ?? app
-      if (ABSENT.has(e.state) || ['off', 'standby'].includes(e.state) || !title) return []
-      const subtitle = str(e.attributes.media_artist) ?? str(e.attributes.media_series_title) ?? app
+    .flatMap((e): HomeState['players'] => {
+      if (ABSENT.has(e.state) || ['off', 'standby'].includes(e.state)) return []
+      const now = isTv(e) ? (tvNow(onAir) ?? mediaNow(e) ?? appNow(e)) : mediaNow(e)
+      if (!now) return []
       const bits = num(e.attributes.supported_features) ?? 0
-      const volume = num(e.attributes.volume_level)
       return [
         {
           id: e.entity_id,
           name: nameOf(e),
-          title,
-          subtitle: subtitle === title ? null : subtitle,
-          playing: e.state === 'playing' || e.state === 'buffering',
-          volume: volume === null ? null : Math.round(volume * 100),
+          ...now,
           can: {
             pause: (bits & 1) !== 0 || (bits & 16384) !== 0,
             volume: (bits & 4) !== 0,
             previous: (bits & 16) !== 0,
             next: (bits & 32) !== 0,
           },
+          remote: isTv(e) ? remoteOf(e.entity_id) : null,
         },
       ]
     })
@@ -297,7 +323,9 @@ export function toHome(states: Entity[], registry: Registry): Omit<HomeState, 'e
     scenes,
     devices,
     players,
-    console: toConsole(visible, registry, consoles),
+    robots: visible.filter((e) => domain(e.entity_id) === 'vacuum').map((e) => toRobot(e, all, registry)),
+    console: toConsole(all, registry, consoles),
+    pc: toPc(all),
     weather: weather
       ? {
           condition: weather.state,
@@ -320,39 +348,59 @@ export function toHome(states: Entity[], registry: Registry): Omit<HomeState, 'e
   }
 }
 
-function toConsole(visible: Entity[], registry: Registry, consoles: Set<string>): HomeState['console'] {
-  const states = new Map(visible.map((e) => [e.entity_id, e]))
-  const found = [...consoles].flatMap((id) => states.get(id) ?? [])
-  const main = found.find((e) => e.state === 'playing') ?? found[0]
-  if (!main) return null
-  // Anche gli amici hanno livello e trofei: solo l'account ha l'abbonamento.
-  const account = registry.entities.find(
-    (e) => e.pl === 'playstation_network' && e.tk === 'ps_plus_status',
-  )?.di
-  const sensor = (key: string) => {
-    const entry = registry.entities.find((e) => e.di === account && account && e.tk === key)
-    const state = entry && states.get(entry.ei)?.state
-    return state && !ABSENT.has(state) ? state : null
-  }
-  const count = (key: string) => {
-    const v = sensor(key)
-    return v !== null && Number.isFinite(Number(v)) ? Math.round(Number(v)) : null
-  }
-  const [platinum, gold, silver, bronze] = ['platinum', 'gold', 'silver', 'bronze'].map((t) =>
-    count(`earned_trophies_${t}`),
-  )
-  const game = (main.state === 'playing' && str(main.attributes.media_title)) || sensor('now_playing')
+type Now = Pick<HomeState['players'][number], 'title' | 'subtitle' | 'playing' | 'volume' | 'position'>
+
+const isPlaying = (e: Entity) => e.state === 'playing' || e.state === 'buffering'
+
+function mediaNow(e: Entity): Now | null {
+  const app = str(e.attributes.app_name)
+  const title = str(e.attributes.media_title) ?? app
+  if (!title) return null
+  const subtitle = str(e.attributes.media_artist) ?? str(e.attributes.media_series_title) ?? app
+  const volume = num(e.attributes.volume_level)
   return {
-    name: str(main.attributes.friendly_name) ?? 'PlayStation',
-    reachable: !ABSENT.has(main.state),
-    on: game !== null || (!ABSENT.has(main.state) && main.state !== 'off'),
-    game,
-    level: count('trophy_level'),
-    progress: count('trophy_level_progress'),
-    trophies:
-      platinum !== null && gold !== null && silver !== null && bronze !== null
-        ? { platinum, gold, silver, bronze }
+    title,
+    subtitle: subtitle === title ? null : subtitle,
+    playing: isPlaying(e),
+    volume: volume === null ? null : Math.round(volume * 100),
+    position: null,
+  }
+}
+
+// Titolo e tempo li dice ron1n tvOS, più pronto di Home Assistant.
+function tvNow(onAir: Entity | undefined): Now | null {
+  if (!onAir || !['riproduzione', 'pausa'].includes(onAir.state)) return null
+  const a = onAir.attributes
+  const seen = num(a.visto)
+  const duration = Math.round(num(a.durata) ?? 0)
+  return {
+    title: str(a.titolo) ?? 'ron1n tvOS',
+    subtitle: str(a.sotto) ?? (a.diretta === true ? 'In diretta' : null),
+    playing: onAir.state === 'riproduzione',
+    volume: null,
+    position:
+      seen !== null && duration > 0
+        ? {
+            seconds: Math.round(num(a.posizione) ?? 0),
+            duration,
+            at: new Date(seen * 1000).toISOString(),
+          }
         : null,
+  }
+}
+
+// Di un'altra app si sa solo il nome; una che Home Assistant non conosce
+// arriva come `com.esempio.app`.
+function appNow(e: Entity): Now | null {
+  const app = str(e.attributes.source)
+  if (!app || app.includes('.') || !['playing', 'paused'].includes(e.state)) return null
+  const playing = e.state === 'playing'
+  return {
+    title: app,
+    subtitle: playing ? 'In riproduzione' : 'In pausa',
+    playing,
+    volume: null,
+    position: null,
   }
 }
 

@@ -4415,7 +4415,7 @@ components:
         modifiedAt: { type: string, format: date-time }
     HomeState:
       type: object
-      required: [scenes, devices, players, console, weather, automations, energy]
+      required: [scenes, devices, players, robots, console, pc, weather, automations, energy]
       properties:
         scenes:
           type: array
@@ -4431,7 +4431,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, name, title, subtitle, playing, volume, can]
+            required: [id, name, title, subtitle, playing, volume, can, remote, position]
             properties:
               id: { type: string }
               name: { type: string }
@@ -4447,9 +4447,57 @@ components:
                   next: { type: boolean }
                   previous: { type: boolean }
                   volume: { type: boolean }
+              remote:
+                {
+                  type: [string, "null"],
+                  description: "Il telecomando della TV: con lui valgono rewind, forward, volume_up e volume_down.",
+                }
+              position:
+                type: [object, "null"]
+                required: [seconds, duration, at]
+                properties:
+                  seconds: { type: integer }
+                  duration: { type: integer }
+                  at: { type: string, format: date-time, description: Quando il video era a quel punto. }
+        robots: { type: array, items: { $ref: "#/components/schemas/HomeRobot" } }
+        pc:
+          type: [object, "null"]
+          required: [state, minutes, games, wake, off]
+          properties:
+            state: { type: string, enum: [playing, "on", "off"] }
+            minutes: { type: integer, description: In tutto. }
+            games:
+              type: array
+              description: Il primo è quello in corso o l'ultimo.
+              items:
+                type: object
+                required: [title, minutes, last]
+                properties:
+                  title: { type: string }
+                  minutes: { type: integer }
+                  last: { type: [string, "null"] }
+            wake: { type: [string, "null"], description: Da premere per accenderlo. }
+            off: { type: [string, "null"], description: Da premere per spegnerlo. }
         console:
           type: [object, "null"]
-          required: [name, reachable, on, game, level, progress, trophies]
+          required:
+            [
+              name,
+              reachable,
+              on,
+              game,
+              level,
+              progress,
+              trophies,
+              since,
+              stats,
+              trophy,
+              games,
+              light,
+              wake,
+              rest,
+              off,
+            ]
           properties:
             name: { type: string }
             reachable: { type: boolean }
@@ -4464,6 +4512,36 @@ components:
                 gold: { type: integer }
                 silver: { type: integer }
                 bronze: { type: integer }
+            since: { type: [string, "null"], format: date-time, description: Da quando il gioco è in corso. }
+            stats:
+              type: [object, "null"]
+              description: Null se la console non parla.
+              required: [temperature, watts, fps, fan, freeGb]
+              properties:
+                temperature: { type: [integer, "null"] }
+                watts: { type: [integer, "null"] }
+                fps: { type: [integer, "null"] }
+                fan: { type: [integer, "null"], description: In percento. }
+                freeGb: { type: [integer, "null"] }
+            trophy:
+              type: [object, "null"]
+              description: L'ultimo vinto da quando è accesa.
+              required: [name, grade]
+              properties:
+                name: { type: string }
+                grade: { type: string }
+            games:
+              type: [object, "null"]
+              description: Quelli che si possono avviare; `ready` è falso con un gioco in corso.
+              required: [id, ready, options]
+              properties:
+                id: { type: string }
+                ready: { type: boolean }
+                options: { type: array, items: { $ref: "#/components/schemas/HomeOption" } }
+            light: { oneOf: [{ $ref: "#/components/schemas/HomeChoice" }, { type: "null" }] }
+            wake: { type: [string, "null"], description: Da premere per accenderla. }
+            rest: { type: [string, "null"], description: Da premere per metterla a riposo. }
+            off: { type: [string, "null"], description: Da premere per spegnerla. }
         weather:
           type: [object, "null"]
           required: [condition, temperature, min, max, hours]
@@ -4500,7 +4578,7 @@ components:
             hours: { type: array, items: { type: number }, description: I kWh delle ultime 12 ore. }
     HomeDevice:
       type: object
-      required: [id, name, room, kind, state, on, reachable, asleep, percent, watts, confirm, light]
+      required: [id, name, room, kind, state, on, reachable, asleep, percent, watts, confirm, wake, light]
       properties:
         id: { type: string }
         name: { type: string }
@@ -4513,22 +4591,89 @@ components:
         percent: { type: [integer, "null"], description: Luminosità o carica. }
         watts: { type: [integer, "null"] }
         confirm: { type: boolean, description: Prima di spegnerlo si chiede conferma. }
+        wake:
+          { type: [string, "null"], description: "Lo script che accende una TV che dorme: basta `switch`." }
         light:
           type: [object, "null"]
           required: [tints, tint]
           properties:
             tints: { type: array, items: { $ref: "#/components/schemas/HomeTint" } }
             tint: { oneOf: [{ $ref: "#/components/schemas/HomeTint" }, { type: "null" }] }
+    HomeOption:
+      type: object
+      required: [value, name]
+      properties:
+        value: { type: string }
+        name: { type: string, description: Da mostrare. }
+    HomeChoice:
+      type: object
+      required: [id, name, options, value]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        options: { type: array, items: { $ref: "#/components/schemas/HomeOption" } }
+        value: { type: [string, "null"], description: Null se ora non si sa. }
+    HomeRobot:
+      type: object
+      description: I comandi di un robot oltre ad avvio, pausa e base. Quello che non sa fare non c'è.
+      required: [id, routines, settings, base, alerts, locate, switches, volume]
+      properties:
+        id: { type: string, description: Lo stesso del dispositivo. }
+        routines:
+          type: array
+          description: Le pulizie preparate nell'app del robot.
+          items:
+            type: object
+            required: [id, name, room, job, ready]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              room: { type: [string, "null"] }
+              job: { type: [string, "null"], description: Aspira o Lava. }
+              ready: { type: boolean }
+        settings: { type: array, items: { $ref: "#/components/schemas/HomeChoice" } }
+        base:
+          type: array
+          description: I lavori della base, che si avviano solo con il robot sopra.
+          items:
+            type: object
+            required: [id, name, running, ready]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              running: { type: boolean }
+              ready: { type: boolean }
+        alerts: { type: array, items: { type: string }, description: Cosa manca alla base. }
+        locate: { type: boolean, description: Se sa farsi sentire. }
+        switches:
+          type: array
+          items:
+            type: object
+            required: [id, name, on]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              on: { type: [boolean, "null"], description: Null se non risponde. }
+        volume:
+          type: [object, "null"]
+          required: [id, value]
+          properties:
+            id: { type: string }
+            value: { type: integer }
     HomeTint: { type: string, enum: [warm, neutral, cool, blue, violet, pink, green] }
     HomeAction:
       type: object
       required: [action, id]
       description: >
-        `switch` (`on`), `light` (`percent`, `tint`), `robot` (`command`: start,
-        pause, dock), `player` (`command`: play, pause, next, previous, volume con
-        `volume`), `scene`, `automation` (`active`).
+        `switch` (`on`, anche per la base e le opzioni del robot), `light`
+        (`percent`, `tint`), `robot` (`command`: start, pause, dock, locate, volume
+        con `volume`), `player` (`command`: play, pause, next, previous, volume con
+        `volume`, rewind, forward, volume_up, volume_down), `scene`, `automation`
+        (`active`), `press` (routine del robot, accensione e spegnimento di
+        PlayStation e PC), `select` (`value`, regolazioni del robot e luce della
+        PlayStation), `game` (`value`, avvia un gioco).
       properties:
-        action: { type: string, enum: [switch, light, robot, player, scene, automation] }
+        action: { type: string, enum: [switch, light, robot, player, scene, automation, press, select, game] }
         id: { type: string }
         on: { type: boolean }
         percent: { type: integer, minimum: 1, maximum: 100 }
@@ -4536,6 +4681,7 @@ components:
         command: { type: string }
         volume: { type: integer, minimum: 0, maximum: 100 }
         active: { type: boolean }
+        value: { type: string }
     DirectState:
       type: object
       required: [paused, speed, freeBytes, captcha, items, transfers, servers]

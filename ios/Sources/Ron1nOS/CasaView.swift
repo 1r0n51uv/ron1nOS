@@ -90,13 +90,8 @@
         }
         .glassPanel()
       }
-      if let console = casa.console {
-        VStack(alignment: .leading, spacing: 10) {
-          IntestazioneCard(titolo: console.name, simbolo: "gamecontroller.fill", tinta: Modulo.casa.colore)
-          DatiConsole(console: console, conTrofei: true)
-        }
-        .glassPanel()
-      }
+      if let console = casa.console { CardConsole(console: console, modello: modello) }
+      if let pc = casa.pc { CardPc(pc: pc, modello: modello) }
       if let consumi = casa.energy {
         VStack(alignment: .leading, spacing: 10) {
           IntestazioneCard(titolo: "Consumi di oggi", simbolo: "bolt.fill", tinta: Modulo.casa.colore)

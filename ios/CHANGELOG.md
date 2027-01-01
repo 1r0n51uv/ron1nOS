@@ -11,6 +11,13 @@ cambia per chi usa l'app. Dal 22 dicembre 2026 l'app sta nella repo di ron1nOS: 
 del web e salta. Se il numero non torna, SideStore mostra i titoli
 dei commit.
 
+## 0.1.235 · 2027-01-01
+
+- Casa › Robot: dal pulsante sulla sua tessera si aprono le pulizie per stanza, modo, aspirazione, acqua, percorso e svuotamento, la base con cosa le manca, volume, non disturbare, blocco bambini e "Trova"
+- PlayStation: accendi, riposo, spegni, avvia un gioco, cambia la luce, e le misure della console
+- PC: gli ultimi giochi con le ore, accendi e spegni
+- TV: si accende anche quando è spenta da tanto, e mentre va qualcosa ci sono il tempo, i salti avanti e indietro e il volume. Accendi, riposo e salti compaiono solo se Home Assistant li offre
+
 ## 0.1.233 · 2026-12-28
 
 - Home: i widget si spostano davvero. In modifica tieni premuto un widget e trascinalo; vicino ai bordi la pagina scorre da sola
