@@ -142,11 +142,12 @@
         do throws(APIError) {
           try await sessione.client.esegui(azione)
         } catch {
-          sessione.mostra(Avviso(error == .stato(404) ? "Non c'è più" : error.titolo))
+          sessione.mostra(Avviso(error == .stato(404) ? "Ora non disponibile" : error.titolo))
           return
         }
         riusciti += 1
         if let avviso { sessione.mostra(Avviso(avviso)) }
+        guard azione.siVede else { return }
         for _ in 0..<4 {
           await caricaCasa(sessione)
           if casa.valore != prima { break }

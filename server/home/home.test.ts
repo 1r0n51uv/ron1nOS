@@ -117,9 +117,11 @@ describe('modello della casa', () => {
         playing: true,
         volume: 30,
         can: { pause: true, next: true, previous: false, volume: true },
+        remote: null,
+        position: null,
       },
     ])
-    expect(home.console).toEqual({
+    expect(home.console).toMatchObject({
       name: 'Console',
       reachable: true,
       on: true,

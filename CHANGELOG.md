@@ -5,6 +5,10 @@ in alto. Ogni PR aggiunge la sua riga in cima, sotto il giorno del merge.
 Il server segue il tag `main` dell'immagine; per tornare indietro c'è
 `sha-<commit>`.
 
+## 2027-01-01
+
+- API della casa: pulizie, regolazioni, base e opzioni del robot, telecomando e accensione della TV (HOME-003), comandi della PlayStation e del PC (HOME-004); nell'app iOS stanno nella pagina Casa ([#263](https://github.com/1r0n51uv/ron1nOS/pull/263))
+
 ## 2026-12-30
 
 - I pasti di oggi e quello che va preparato, in una risposta sola per il

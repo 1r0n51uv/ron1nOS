@@ -45,14 +45,19 @@ public struct DispositivoCasa: Decodable, Equatable, Identifiable, Sendable {
   public let state: String
   public let on: Bool
   public let reachable: Bool
-  /// Una TV spenta da tanto: non è un guasto, ma da qui non si accende.
+  /// Una TV spenta da tanto: non è un guasto, e si accende solo con `wake`.
   public let asleep: Bool
   public let percent: Int?
   public let watts: Int?
   /// Prima di spegnerlo si chiede conferma.
   public let confirm: Bool
+  /// Lo script che accende una TV che dorme, se c'è.
+  public let wake: String?
   /// Solo per le luci che si regolano.
   public let light: Regola?
+
+  /// Un tocco fa qualcosa.
+  public var comandabile: Bool { reachable || wake != nil }
 
   public var problema: Bool { !reachable && !asleep }
 
@@ -117,6 +122,9 @@ public struct LettoreCasa: Decodable, Equatable, Identifiable, Sendable {
   public let playing: Bool
   public let volume: Int?
   public let can: Comandi
+  /// Il telecomando della TV, per volume e salti.
+  public let remote: String?
+  public let position: TempoCasa?
 }
 
 public struct ConsoleCasa: Decodable, Equatable, Sendable {
@@ -127,6 +135,18 @@ public struct ConsoleCasa: Decodable, Equatable, Sendable {
     public let bronze: Int
   }
 
+  public struct Trofeo: Decodable, Equatable, Sendable {
+    public let name: String
+    public let grade: String
+  }
+
+  /// I giochi che si possono avviare; non è pronto con uno in corso.
+  public struct Giochi: Decodable, Equatable, Sendable {
+    public let id: String
+    public let ready: Bool
+    public let options: [VoceCasa]
+  }
+
   public let name: String
   public let reachable: Bool
   public let on: Bool
@@ -134,6 +154,27 @@ public struct ConsoleCasa: Decodable, Equatable, Sendable {
   public let level: Int?
   public let progress: Int?
   public let trophies: Trofei?
+  public let since: String?
+  public let stats: MisureConsole?
+  public let trophy: Trofeo?
+  public let games: Giochi?
+  public let light: SceltaCasa?
+  public let wake: String?
+  public let rest: String?
+  public let off: String?
+
+  /// C'è qualcosa da vedere o da comandare oltre alla card.
+  public var haComandi: Bool {
+    stats != nil || games != nil || light != nil || rest != nil || off != nil
+  }
+
+  /// "In gioco da 1,5 h"; senza l'ora solo "In gioco".
+  public func descrizione(_ adesso: Date) -> String {
+    guard game != nil, let da = since.flatMap(DataISO.leggi),
+      let ore = Formato.ore(minuti: Int(adesso.timeIntervalSince(da) / 60))
+    else { return descrizione }
+    return "\(descrizione) da \(ore)"
+  }
 
   /// Riposo e spenta non si distinguono.
   public var descrizione: String {
@@ -210,7 +251,10 @@ public struct StatoCasa: Decodable, Equatable, Sendable {
   public let scenes: [ScenaCasa]
   public let devices: [DispositivoCasa]
   public let players: [LettoreCasa]
+  /// Nil con un server di prima della versione 0.1.235.
+  public let robots: [RobotCasa]?
   public let console: ConsoleCasa?
+  public let pc: PcCasa?
   public let weather: MeteoCasa?
   public let automations: [AutomazioneCasa]
   public let energy: ConsumiCasa?
@@ -274,6 +318,9 @@ public struct StatoCasa: Decodable, Equatable, Sendable {
 
   public var robot: DispositivoCasa? { devices.first { $0.kind == .robot } }
 
+  /// I comandi in più di un robot, se ne ha.
+  public func comandi(_ id: String) -> RobotCasa? { robots?.first { $0.id == id } }
+
   public func dispositivo(_ id: String?) -> DispositivoCasa? { devices.first { $0.id == id } }
 
   private static func conta(_ accesi: [DispositivoCasa]) -> [String] {
@@ -288,29 +335,53 @@ public struct StatoCasa: Decodable, Equatable, Sendable {
 
 /// Un comando per la casa, `POST /home/actions` (HOME-002).
 public enum AzioneCasa: Equatable, Sendable {
-  public enum ComandoRobot: String, Sendable { case start, pause, dock }
-  public enum ComandoLettore: String, Sendable { case play, pause, next, previous }
+  public enum ComandoRobot: String, Sendable { case start, pause, dock, locate }
+  public enum ComandoLettore: String, Sendable {
+    case play, pause, next, previous, rewind, forward
+    case alza = "volume_up"
+    case abbassa = "volume_down"
+  }
 
   case accendi(String, Bool)
   case luminosita(String, Int)
   case tinta(String, TintaLuce)
   case robot(String, ComandoRobot)
+  case voceRobot(String, Int)
   case lettore(String, ComandoLettore)
   case volume(String, Int)
   case scena(String)
   case automazione(String, attiva: Bool)
+  /// Una pulizia del robot, accendere e spegnere PlayStation e PC.
+  case premi(String)
+  /// Una regolazione del robot o la luce della PlayStation.
+  case scegli(String, String)
+  case gioco(String, String)
 
   public var id: String {
     switch self {
     case .accendi(let id, _), .luminosita(let id, _), .tinta(let id, _), .robot(let id, _),
-      .lettore(let id, _), .volume(let id, _), .scena(let id), .automazione(let id, _):
+      .lettore(let id, _), .volume(let id, _), .scena(let id), .automazione(let id, _),
+      .voceRobot(let id, _), .premi(let id), .scegli(let id, _), .gioco(let id, _):
       id
+    }
+  }
+
+  /// Dallo stato della casa si vede che è riuscito. Un tasto del telecomando
+  /// o il robot che suona no: lì non c'è niente da aspettare.
+  public var siVede: Bool {
+    switch self {
+    case .robot(_, .locate), .lettore(_, .rewind), .lettore(_, .forward), .lettore(_, .alza),
+      .lettore(_, .abbassa):
+      false
+    default: true
     }
   }
 }
 
 extension AzioneCasa: Encodable {
-  private enum Chiave: String, CodingKey { case action, id, on, percent, tint, command, volume, active }
+  private enum Chiave: String, CodingKey {
+    case action, id, on, percent, tint, command, volume, active, value
+  }
 
   public func encode(to encoder: Encoder) throws {
     var c = encoder.container(keyedBy: Chiave.self)
@@ -328,6 +399,18 @@ extension AzioneCasa: Encodable {
     case .robot(_, let comando):
       try c.encode("robot", forKey: .action)
       try c.encode(comando.rawValue, forKey: .command)
+    case .voceRobot(_, let volume):
+      try c.encode("robot", forKey: .action)
+      try c.encode("volume", forKey: .command)
+      try c.encode(max(0, min(100, volume)), forKey: .volume)
+    case .premi:
+      try c.encode("press", forKey: .action)
+    case .scegli(_, let voce):
+      try c.encode("select", forKey: .action)
+      try c.encode(voce, forKey: .value)
+    case .gioco(_, let voce):
+      try c.encode("game", forKey: .action)
+      try c.encode(voce, forKey: .value)
     case .lettore(_, let comando):
       try c.encode("player", forKey: .action)
       try c.encode(comando.rawValue, forKey: .command)

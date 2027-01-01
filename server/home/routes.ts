@@ -1,8 +1,9 @@
-// Rotte della casa sotto /api/v1/home (HOME-001, HOME-002).
+// Rotte della casa sotto /api/v1/home (HOME-001…HOME-004).
 import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { check, readJson } from '../nutrition/http.ts'
+import { START_GAME } from './console.ts'
 import type { HomeAssistant } from './client.ts'
 import { HomeNotConfiguredError } from './client.ts'
 import type { Entity, Forecast, HomeState, Registry, Statistic } from './model.ts'
@@ -20,19 +21,39 @@ export const HomeAction = z.discriminatedUnion('action', [
     percent: z.number().int().min(1).max(100).optional(),
     tint: z.enum(TINTS).optional(),
   }),
-  z.object({ action: z.literal('robot'), id, command: z.enum(['start', 'pause', 'dock']) }),
+  z.object({
+    action: z.literal('robot'),
+    id,
+    command: z.enum(['start', 'pause', 'dock', 'locate', 'volume']),
+    volume: z.number().int().min(0).max(100).optional(),
+  }),
   z.object({
     action: z.literal('player'),
     id,
-    command: z.enum(['play', 'pause', 'next', 'previous', 'volume']),
+    command: z.enum([
+      'play',
+      'pause',
+      'next',
+      'previous',
+      'volume',
+      'rewind',
+      'forward',
+      'volume_up',
+      'volume_down',
+    ]),
     volume: z.number().int().min(0).max(100).optional(),
   }),
   z.object({ action: z.literal('scene'), id }),
   z.object({ action: z.literal('automation'), id, active: z.boolean() }),
+  // Routine del robot, accensione e spegnimento di PlayStation e PC.
+  z.object({ action: z.literal('press'), id }),
+  // Regolazioni del robot e luce della PlayStation.
+  z.object({ action: z.literal('select'), id, value: z.string().min(1) }),
+  z.object({ action: z.literal('game'), id, value: z.string().min(1) }),
 ])
 export type HomeAction = z.infer<typeof HomeAction>
 
-const ROBOT = { start: 'start', pause: 'pause', dock: 'return_to_base' } as const
+const ROBOT = { start: 'start', pause: 'pause', dock: 'return_to_base', locate: 'locate' } as const
 const PLAYER = {
   play: 'media_play',
   pause: 'media_pause',
@@ -40,52 +61,107 @@ const PLAYER = {
   previous: 'media_previous_track',
   volume: 'volume_set',
 } as const
+// I tasti che Home Assistant sa premere sul telecomando della TV.
+const KEYS: Partial<Record<string, string>> = {
+  rewind: 'REWIND',
+  forward: 'FAST_FORWARD',
+  volume_up: 'VOLUME_UP',
+  volume_down: 'VOLUME_DOWN',
+}
 const SWITCHABLE = ['light', 'plug', 'tv']
 
-type Service = { domain: string; service: string; data?: Record<string, unknown> }
+type Service = { domain: string; service: string; data?: Record<string, unknown>; target: string }
 
-export function toService(
-  a: HomeAction,
-  home: Pick<HomeState, 'devices' | 'players' | 'scenes' | 'automations'>,
-  states: Entity[],
-): Service {
+// I servizi da chiamare, in ordine.
+export function toServices(a: HomeAction, home: Omit<HomeState, 'energy'>, states: Entity[]): Service[] {
   const device = home.devices.find((d) => d.id === a.id)
   const domain = a.id.split('.')[0]
   const known = (ok: boolean) => {
     if (!ok) throw new HomeTargetError('Dispositivo sconosciuto')
   }
+  const call = (service: string, data?: Record<string, unknown>, target = a.id): Service => ({
+    domain: target.split('.')[0],
+    service,
+    data,
+    target,
+  })
+  const onOff = (on: boolean) => call(on ? 'turn_on' : 'turn_off')
   switch (a.action) {
-    case 'switch':
+    case 'switch': {
+      const job = home.robots.flatMap((r) => r.base).find((b) => b.id === a.id)
+      const option = home.robots.flatMap((r) => r.switches).find((s) => s.id === a.id)
+      if (job || option) {
+        known(job ? job.ready : option!.on !== null)
+        return [onOff(a.on)]
+      }
       known(device !== undefined && SWITCHABLE.includes(device.kind))
-      return { domain, service: a.on ? 'turn_on' : 'turn_off' }
+      // Una TV uscita dalla rete la sveglia il suo script.
+      if (a.on && device!.asleep && device!.wake) return [call('turn_on', undefined, device!.wake)]
+      return [onOff(a.on)]
+    }
     case 'light': {
       known(device?.light != null && (a.tint === undefined || device.light.tints.includes(a.tint)))
       const entity = states.find((s) => s.entity_id === a.id)!
-      return {
-        domain,
-        service: 'turn_on',
-        data: {
+      return [
+        call('turn_on', {
           ...(a.percent !== undefined && { brightness_pct: a.percent }),
           ...(a.tint && tintData(entity, a.tint)),
-        },
-      }
+        }),
+      ]
     }
-    case 'robot':
+    case 'robot': {
       known(device?.kind === 'robot')
-      return { domain, service: ROBOT[a.command] }
-    case 'player':
-      known(home.players.some((p) => p.id === a.id))
+      const robot = home.robots.find((r) => r.id === a.id)
+      if (a.command === 'volume') {
+        known(a.volume !== undefined && robot?.volume != null)
+        return [call('set_value', { value: a.volume }, robot!.volume!.id)]
+      }
+      known(a.command !== 'locate' || robot?.locate === true)
+      return [call(ROBOT[a.command])]
+    }
+    case 'player': {
+      const player = home.players.find((p) => p.id === a.id)
+      known(player !== undefined)
+      const key = KEYS[a.command]
+      if (key) {
+        known(player!.remote !== null)
+        return [call('send_command', { command: key }, player!.remote!)]
+      }
       if (a.command === 'volume') {
         known(a.volume !== undefined)
-        return { domain, service: PLAYER.volume, data: { volume_level: a.volume! / 100 } }
+        return [call(PLAYER.volume, { volume_level: a.volume! / 100 })]
       }
-      return { domain, service: PLAYER[a.command] }
+      return [call(PLAYER[a.command as keyof typeof PLAYER])]
+    }
     case 'scene':
       known(home.scenes.some((s) => s.id === a.id))
-      return { domain, service: 'turn_on' }
+      return [call('turn_on')]
     case 'automation':
       known(home.automations.some((x) => x.id === a.id))
-      return { domain, service: a.active ? 'turn_on' : 'turn_off' }
+      return [onOff(a.active)]
+    case 'press': {
+      const { console: ps5, pc } = home
+      const routine = home.robots.flatMap((r) => r.routines).some((r) => r.id === a.id && r.ready)
+      known(routine || [ps5?.wake, ps5?.rest, ps5?.off, pc?.wake, pc?.off].includes(a.id))
+      return [call(domain === 'script' ? 'turn_on' : 'press')]
+    }
+    case 'select': {
+      const choices = [
+        ...home.robots.flatMap((r) => r.settings),
+        ...(home.console?.light ? [home.console.light] : []),
+      ]
+      const choice = choices.find((c) => c.id === a.id)
+      known(choice?.options.some((o) => o.value === a.value) === true)
+      // La potenza è del robot stesso, non di un'entità a parte.
+      if (domain === 'vacuum') return [call('set_fan_speed', { fan_speed: a.value })]
+      return [call('select_option', { option: a.value })]
+    }
+    case 'game': {
+      const games = home.console?.games
+      known(games?.id === a.id && games.ready && games.options.some((o) => o.value === a.value))
+      // Prima si sceglie il gioco, poi si preme "avvia".
+      return [call('select_option', { option: a.value }), call('press', undefined, START_GAME)]
+    }
   }
 }
 
@@ -188,13 +264,14 @@ export function homeRoutes({ ha, now = () => new Date() }: Deps) {
   app.post('/actions', async (c) => {
     const action = check(HomeAction, await readJson(c, z.unknown()))
     const [entities, names] = await Promise.all([states(), registry()])
-    const { domain, service, data } = toService(action, toHome(entities, names), entities)
-    await client().call('call_service', {
-      domain,
-      service,
-      ...(data && { service_data: data }),
-      target: { entity_id: action.id },
-    })
+    for (const { domain, service, data, target } of toServices(action, toHome(entities, names), entities)) {
+      await client().call('call_service', {
+        domain,
+        service,
+        ...(data && { service_data: data }),
+        target: { entity_id: target },
+      })
+    }
     return c.body(null, 204)
   })
 

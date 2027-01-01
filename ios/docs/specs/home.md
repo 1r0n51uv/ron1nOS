@@ -50,7 +50,7 @@ Accettazione:
 
 ### IOS-029 · Casa
 
-Stato: in corso · Richiesta del proprietario il 2026-12-28 · Parità: HOME-001, HOME-002, repo `ron1n-home`
+Stato: in corso · Richiesta del proprietario il 2026-12-28 · Parità: HOME-001…HOME-004, repo `ron1n-home`
 
 Accettazione:
 
@@ -59,6 +59,8 @@ Accettazione:
 - [ ] Casa è una scheda della barra; ci portano anche i suoi widget.
 - [ ] Un tocco si vede subito; il dispositivo gira finché non risponde.
 - [ ] Un dispositivo con l'etichetta `conferma` chiede prima di spegnersi.
+- [ ] Il robot, la PlayStation, il PC e la TV hanno gli stessi comandi del
+      tablet; riposo e spegnimento di console e PC chiedono conferma.
 - [ ] Senza Home Assistant collegato i widget lo dicono, e il resto funziona.
 
 ### IOS-027 · In corso

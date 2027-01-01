@@ -275,9 +275,9 @@
         .contentShape(RoundedRectangle(cornerRadius: Stile.raggio, style: .continuous))
       }
       .buttonStyle(StilePremuto())
-      .disabled(!d.reachable)
+      .disabled(!d.comandabile)
       .overlay(alignment: .topTrailing) {
-        if d.light != nil, d.reachable {
+        if d.reachable, d.light != nil || modello.casa.valore?.comandi(d.id) != nil {
           Button {
             regola = true
           } label: {
@@ -298,10 +298,15 @@
         Button("Annulla", role: .cancel) {}
       }
       .sheet(isPresented: $regola) {
-        RegolaLuceView(id: d.id, modello: modello)
-          .environmentObject(sessione)
-          .environment(\.modulo, .casa)
-          .presentationDetents([.height(340)])
+        Group {
+          if d.kind == .robot {
+            RobotView(id: d.id, modello: modello).presentationDetents([.large])
+          } else {
+            RegolaLuceView(id: d.id, modello: modello).presentationDetents([.height(340)])
+          }
+        }
+        .environmentObject(sessione)
+        .environment(\.modulo, .casa)
       }
     }
 
@@ -316,7 +321,10 @@
     }
 
     private func manda(_ acceso: Bool) {
-      modello.comanda(.accendi(dispositivo.id, acceso), sessione: sessione)
+      let sveglia = acceso && dispositivo.asleep
+      modello.comanda(
+        .accendi(dispositivo.id, acceso), avviso: sveglia ? "\(dispositivo.name) · si accende" : nil,
+        sessione: sessione)
     }
   }
 
@@ -478,21 +486,35 @@
 
     var body: some View {
       let l = lettore
-      HStack(spacing: 10) {
-        if l.can.previous { tondo("backward.fill", "Precedente") { .lettore(l.id, .previous) } }
-        if l.can.pause {
-          TondoCasa(
-            simbolo: l.playing ? "pause.fill" : "play.fill", nome: l.playing ? "Pausa" : "Riprendi",
-            pieno: true, attesa: modello.inAttesa.contains(l.id)
-          ) {
-            modello.comanda(.lettore(l.id, l.playing ? .pause : .play), sessione: sessione)
+      VStack(alignment: .leading, spacing: 10) {
+        if let t = l.position { TempoLettore(tempo: t, scorre: l.playing) }
+        HStack(spacing: 10) {
+          if l.remote != nil {
+            tondo("gobackward.10", "Indietro") { .lettore(l.id, .rewind) }
+          } else if l.can.previous {
+            tondo("backward.fill", "Precedente") { .lettore(l.id, .previous) }
           }
-        }
-        if l.can.next { tondo("forward.fill", "Successivo") { .lettore(l.id, .next) } }
-        Spacer(minLength: 0)
-        if l.can.volume, let volume = l.volume {
-          tondo("speaker.wave.1.fill", "Abbassa il volume") { .volume(l.id, volume - 5) }
-          tondo("speaker.wave.3.fill", "Alza il volume") { .volume(l.id, volume + 5) }
+          if l.can.pause {
+            TondoCasa(
+              simbolo: l.playing ? "pause.fill" : "play.fill", nome: l.playing ? "Pausa" : "Riprendi",
+              pieno: true, attesa: modello.inAttesa.contains(l.id)
+            ) {
+              modello.comanda(.lettore(l.id, l.playing ? .pause : .play), sessione: sessione)
+            }
+          }
+          if l.remote != nil {
+            tondo("goforward.10", "Avanti") { .lettore(l.id, .forward) }
+          } else if l.can.next {
+            tondo("forward.fill", "Successivo") { .lettore(l.id, .next) }
+          }
+          Spacer(minLength: 0)
+          if l.remote != nil {
+            tondo("speaker.wave.1.fill", "Abbassa il volume") { .lettore(l.id, .abbassa) }
+            tondo("speaker.wave.3.fill", "Alza il volume") { .lettore(l.id, .alza) }
+          } else if l.can.volume, let volume = l.volume {
+            tondo("speaker.wave.1.fill", "Abbassa il volume") { .volume(l.id, volume - 5) }
+            tondo("speaker.wave.3.fill", "Alza il volume") { .volume(l.id, volume + 5) }
+          }
         }
       }
     }
